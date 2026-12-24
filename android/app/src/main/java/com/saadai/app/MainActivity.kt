@@ -25,25 +25,36 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var pendingLanguage = "hi-IN"
 
-    private var launchVoiceAfterLoad = false
+    private var pageLoaded = false
+    private var pendingStartVoice = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale.forLanguageTag("hi-IN")
         }
-        launchVoiceAfterLoad = intent.getBooleanExtra("start_voice", false)
+        pendingStartVoice = intent.getBooleanExtra("start_voice", false)
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
             settings.allowContentAccess = false
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    return url == null || !url.startsWith("file:///android_asset/web/")
+                }
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?
+                ): Boolean {
+                    val url = request?.url?.toString() ?: return true
+                    return !url.startsWith("file:///android_asset/web/")
+                }
+
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    if (launchVoiceAfterLoad) {
-                        launchVoiceAfterLoad = false
-                        web.evaluateJavascript("window.SaadNative && window.SaadNative.startListening('hi-IN')", null)
-                    }
+                    pageLoaded = true
+                    dispatchPendingVoiceStart()
                 }
             }
             addJavascriptInterface(Bridge(), "SaadNative")
@@ -56,7 +67,19 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("start_voice", false)) {
-            web.evaluateJavascript("window.SaadNative && window.SaadNative.startListening('hi-IN')", null)
+            pendingStartVoice = true
+            dispatchPendingVoiceStart()
+        }
+    }
+
+    private fun dispatchPendingVoiceStart() {
+        if (!pageLoaded || !pendingStartVoice || !::web.isInitialized) return
+        pendingStartVoice = false
+        web.post {
+            web.evaluateJavascript(
+                "window.SaadNative && window.SaadNative.startListening('hi-IN')",
+                null
+            )
         }
     }
 
