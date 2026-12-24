@@ -32,7 +32,7 @@ node --check app.js
 
 ## Saad AI 1.3
 
-This version adds the branded Android launcher icon, remote theme/welcome settings, an in-app settings panel, and a persistent Cloudflare KV store for public UI settings. Android chat history remains on-device.
+This release hardens Android WebView navigation, stops speech recognition and playback when the app is paused, clarifies that submitted messages are sent to the AI service while chat history remains on-device, and refreshes the PWA shell cache. Android version: 1.3.0 (versionCode 4). Existing branding and remote settings are retained.
 
 ### Cloudflare Worker configuration
 
