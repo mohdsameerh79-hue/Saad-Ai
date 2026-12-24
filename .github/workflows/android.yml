@@ -21,6 +21,10 @@ jobs:
         uses: android-actions/setup-android@v4
         with:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Smoke test deployed Saad AI Worker
+        run: |
+          curl --fail --silent --show-error https://saad-ai-api.saad-ai-assistant-2026.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{if(JSON.parse(s).status!=="ok")process.exit(1);});'
+          curl --fail --silent --show-error --retry 2 --retry-delay 3 -X POST https://saad-ai-api.saad-ai-assistant-2026.workers.dev/api/chat -H "Content-Type: application/json" --data '{"message":"Assalamualaikum"}' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(typeof j.reply!=="string"||!j.reply.trim())process.exit(1);});'
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
