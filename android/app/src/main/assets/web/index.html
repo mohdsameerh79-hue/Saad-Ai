@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="Saad AI — Hindi, Urdu and Hinglish voice assistant">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Saad AI</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div class="brand-mark" aria-hidden="true">S</div>
+      <div><h1>Saad AI</h1><p>Your helpful voice assistant</p></div>
+      <span id="connection" class="status">Offline-ready</span>
+    </header>
+    <section class="welcome" aria-label="Welcome">
+      <p class="eyebrow">ASSISTANT</p>
+      <h2>Assalamualaikum!</h2>
+      <p>Main Saad AI hoon. Hindi, Urdu ya Hinglish mein baat karein.</p>
+    </section>
+    <div class="history-tools">
+      <span>Recent chats · is device par saved</span>
+      <button id="clearChat" type="button" class="clear-button">Clear chat</button>
+    </div>
+    <section id="chat" class="chat" aria-live="polite" aria-label="Chat messages">
+      <article class="message assistant"><span class="sender">Saad AI</span><p>Kaise madad karun?</p></article>
+    </section>
+    <form id="composer" class="composer">
+      <label class="sr-only" for="prompt">Apna message likhein</label>
+      <textarea id="prompt" rows="1" maxlength="4000" placeholder="Yahan likhein..." required></textarea>
+      <label class="sr-only" for="speechLanguage">Voice language</label>
+      <select id="speechLanguage" class="language-select" aria-label="Voice language">
+        <option value="hi-IN">हिन्दी</option>
+        <option value="ur-PK">اردو</option>
+        <option value="en-IN">English</option>
+      </select>
+      <button id="voiceToggle" class="icon-button" type="button" aria-pressed="false" title="Voice replies off">🔇</button>
+      <button id="mic" class="icon-button" type="button" aria-label="Voice input" title="Voice input">🎙</button>
+      <button class="send" type="submit">Send</button>
+    </form>
+    <p id="hint" class="hint">Voice input browser support aur microphone permission par depend karta hai.</p>
+    <p class="privacy-note">Privacy: chats sirf is browser ke local storage mein rehti hain. Server par chat history save nahi hoti. Clear chat se is device ki saved history mit jaati hai.</p>
+    <footer>Saad AI · Early preview</footer>
+  </main>
+  <script src="./app.js" defer></script>
+</body>
+</html>
