@@ -30,7 +30,7 @@ node --check app.js
 - Voice replies are off by default and can be enabled by the user.
 - Do not add analytics or message logging without a clear user notice and privacy controls.
 
-## Saad AI 1.2
+## Saad AI 1.3
 
 This version adds the branded Android launcher icon, remote theme/welcome settings, an in-app settings panel, and a persistent Cloudflare KV store for public UI settings. Android chat history remains on-device.
 
