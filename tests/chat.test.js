@@ -48,6 +48,19 @@ test("returns the AI response and uses the configured model", async () => {
   assert.deepEqual(await response.json(), { reply: "Wa alaikum assalam!" });
 });
 
+test("uses the current multilingual free-tier default model", async () => {
+  let usedModel = "";
+  const response = await onRequestPost(context(
+    JSON.stringify({ message: "Hello" }),
+    async (model) => {
+      usedModel = model;
+      return { response: "Hello!" };
+    }
+  ));
+  assert.equal(response.status, 200);
+  assert.equal(usedModel, "@cf/zai-org/glm-4.7-flash");
+});
+
 test("returns a safe error when AI binding is missing", async () => {
   const ctx = context(JSON.stringify({ message: "Hello" }));
   ctx.env.AI = undefined;
