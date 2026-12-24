@@ -1,0 +1,126 @@
+package com.saadai.app
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.core.app.ActivityCompat
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private lateinit var web: WebView
+    private var recognizer: SpeechRecognizer? = null
+    private var tts: TextToSpeech? = null
+    private val io = Executors.newSingleThreadExecutor()
+    private var pendingLanguage = "hi-IN"
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) tts?.language = Locale.forLanguageTag("hi-IN")
+        }
+        web = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = false
+            webViewClient = WebViewClient()
+            addJavascriptInterface(Bridge(), "SaadNative")
+        }
+        setContentView(web)
+        web.loadUrl("file:///android_asset/web/index.html")
+    }
+
+    inner class Bridge {
+        @JavascriptInterface fun startListening(language: String) {
+            runOnUiThread {
+                pendingLanguage = language
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 701)
+                } else listen(language)
+            }
+        }
+        @JavascriptInterface fun speak(text: String, language: String) {
+            runOnUiThread {
+                tts?.language = Locale.forLanguageTag(language)
+                tts?.speak(text.take(4000), TextToSpeech.QUEUE_FLUSH, null, "saad-ai-reply")
+            }
+        }
+        @JavascriptInterface fun sendChat(payload: String, callbackId: String) {
+            io.execute {
+                val response = try {
+                    val base = BuildConfig.API_BASE_URL
+                    require(base.startsWith("https://")) { "AI server URL is not configured in this build." }
+                    val c = URL("$base/api/chat").openConnection() as HttpURLConnection
+                    c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 30000
+                    c.doOutput = true
+                    c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    c.setRequestProperty("Accept", "application/json")
+                    c.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    val stream = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+                    val text = stream.bufferedReader().use { it.readText() }; c.disconnect(); text
+                } catch (e: Exception) { JSONObject().put("error", e.message ?: "AI connection failed").toString() }
+                runOnUiThread {
+                    web.evaluateJavascript("window.__saadNativeChatResult && window.__saadNativeChatResult(" +
+                        JSONObject.quote(callbackId) + "," + JSONObject.quote(response) + ");", null)
+                }
+            }
+        }
+    }
+
+    private fun listen(language: String) {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { speechResult(""); return }
+        recognizer?.destroy()
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { sr ->
+            sr.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onError(error: Int) { speechResult("") }
+                override fun onResults(results: Bundle?) {
+                    speechResult(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
+                }
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, language)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            }
+            sr.startListening(intent)
+        }
+    }
+
+    private fun speechResult(text: String) = runOnUiThread {
+        web.evaluateJavascript("window.__saadNativeSpeechResult && window.__saadNativeSpeechResult(" +
+            JSONObject.quote(text) + ");", null)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 701) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) listen(pendingLanguage)
+            else speechResult("")
+        }
+    }
+    override fun onDestroy() {
+        recognizer?.destroy(); tts?.stop(); tts?.shutdown(); io.shutdownNow(); web.destroy()
+        super.onDestroy()
+    }
+}
