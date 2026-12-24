@@ -1,5 +1,6 @@
 const MAX_MESSAGE_LENGTH = 4000;
-const MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const MAX_BODY_LENGTH = 16000;
+const DEFAULT_MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
 const SYSTEM_PROMPT = [
   "You are Saad AI, a helpful assistant.",
@@ -13,18 +14,33 @@ const SYSTEM_PROMPT = [
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
   });
 }
 
 export async function onRequestPost({ request, env }) {
-  if (!env.AI || typeof env.AI.run !== "function") {
-    return json({ error: "AI service is not configured. Add the Cloudflare AI binding." }, 503);
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_BODY_LENGTH) {
+    return json({ error: "Request body is too large." }, 413);
+  }
+
+  let rawBody;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return json({ error: "Could not read request body." }, 400);
+  }
+  if (rawBody.length > MAX_BODY_LENGTH) {
+    return json({ error: "Request body is too large." }, 413);
   }
 
   let body;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody);
   } catch {
     return json({ error: "Request body must be valid JSON." }, 400);
   }
@@ -39,28 +55,22 @@ export async function onRequestPost({ request, env }) {
     return json({ error: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer.` }, 413);
   }
 
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return json({ error: "AI service is not configured. Enable the Cloudflare AI binding." }, 503);
+  }
+
   try {
-    const result = await env.AI.run(env.SAAD_AI_MODEL || MODEL, {
+    const result = await env.AI.run(env.SAAD_AI_MODEL || DEFAULT_MODEL, {
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
         { role: "user", content: message }
       ],
       max_tokens: 700
     });
-    const reply = result?.response?.trim();
+    const reply = typeof result?.response === "string" ? result.response.trim() : "";
     if (!reply) return json({ error: "The AI provider returned an empty response." }, 502);
     return json({ reply });
   } catch {
     return json({ error: "The AI service is temporarily unavailable. Please try again." }, 502);
   }
-}
-
-export async function onRequest({ request }) {
-  if (request.method !== "POST") {
-    return new Response("Method Not Allowed", {
-      status: 405,
-      headers: { Allow: "POST", "Cache-Control": "no-store" }
-    });
-  }
-  return json({ error: "Unsupported request." }, 405);
 }
