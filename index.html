@@ -21,6 +21,10 @@
       <h2>Assalamualaikum!</h2>
       <p>Main Saad AI hoon. Hindi, Urdu ya Hinglish mein baat karein.</p>
     </section>
+    <div class="history-tools">
+      <span>Recent chats · is device par saved</span>
+      <button id="clearChat" type="button" class="clear-button">Clear chat</button>
+    </div>
     <section id="chat" class="chat" aria-live="polite" aria-label="Chat messages">
       <article class="message assistant"><span class="sender">Saad AI</span><p>Kaise madad karun?</p></article>
     </section>
@@ -32,6 +36,7 @@
       <button class="send" type="submit">Send</button>
     </form>
     <p id="hint" class="hint">Voice input browser support aur microphone permission par depend karta hai.</p>
+    <p class="privacy-note">Privacy: chats sirf is browser ke local storage mein rehti hain. Server par chat history save nahi hoti. Clear chat se is device ki saved history mit jaati hai.</p>
     <footer>Saad AI · Early preview</footer>
   </main>
   <script src="./app.js" defer></script>
