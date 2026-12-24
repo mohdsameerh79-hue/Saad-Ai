@@ -5,3 +5,7 @@ workers_dev = true
 
 [ai]
 binding = "AI"
+
+[[kv_namespaces]]
+binding = "SAAD_SETTINGS"
+id = "1d0ab2ec45d3491791b0306a4ec4ce2c"
