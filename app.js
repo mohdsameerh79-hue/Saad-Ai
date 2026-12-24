@@ -103,7 +103,7 @@ async function getReply(message) {
     const response = await fetch(API_ENDPOINT, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, language: "auto" })
+      body: JSON.stringify({ message, language: "auto", messages: history.slice(-7).map(({ role, text }) => ({ role, content: text })) })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
