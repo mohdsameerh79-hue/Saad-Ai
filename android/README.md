@@ -8,10 +8,10 @@ Native Android wrapper with bundled chat UI, local chat history, Android SpeechR
 - Gradle 8.9
 
 ## Configure live AI
-The app sends chat requests over native HTTPS networking, so WebView file-origin CORS restrictions do not apply. After Cloudflare Pages is deployed, build with the Pages origin (do not append /api/chat):
+The app sends chat requests over native HTTPS networking, so WebView file-origin CORS restrictions do not apply. The current API endpoint is preconfigured as `https://saad-ai-api.saad-ai-assistant-2026.workers.dev`. You can override it for a custom deployment with `-PsaadApiBaseUrl=https://your-domain` (do not append `/api/chat`):
 
 ```bash
-gradle -p android -PsaadApiBaseUrl=https://YOUR-PAGES-PROJECT.pages.dev :app:assembleDebug
+gradle -p android :app:assembleDebug
 ```
 
 The base URL is public endpoint configuration, not a secret. Never put Cloudflare API tokens or model credentials in the app. With no base URL, the UI and offline fallback work, but online AI is not configured.
