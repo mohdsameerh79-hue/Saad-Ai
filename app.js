@@ -130,7 +130,7 @@ function speak(text) {
   if (!voiceEnabled || !("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = /[\u0600-\u06FF]/.test(text) ? "ur-PK" : "hi-IN";
+  utterance.lang = speechLanguage.value;
   utterance.rate = 0.96;
   window.speechSynthesis.speak(utterance);
 }
