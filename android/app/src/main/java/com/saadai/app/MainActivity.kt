@@ -41,7 +41,7 @@ class MainActivity : Activity() {
             settings.allowContentAccess = false
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                    return url == null || !url.startsWith("file:///android_asset/web/")
+                    return url == null || !isBundledAssetUrl(url)
                 }
 
                 override fun shouldOverrideUrlLoading(
@@ -49,7 +49,7 @@ class MainActivity : Activity() {
                     request: android.webkit.WebResourceRequest?
                 ): Boolean {
                     val url = request?.url?.toString() ?: return true
-                    return !url.startsWith("file:///android_asset/web/")
+                    return !isBundledAssetUrl(url)
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -70,6 +70,15 @@ class MainActivity : Activity() {
             pendingStartVoice = true
             dispatchPendingVoiceStart()
         }
+    }
+
+    private fun isBundledAssetUrl(rawUrl: String): Boolean {
+        val uri = android.net.Uri.parse(rawUrl)
+        val path = uri.path ?: return false
+        return uri.scheme == "file" &&
+            uri.authority.isNullOrEmpty() &&
+            path.startsWith("/android_asset/web/") &&
+            path.split('/').none { it == "." || it == ".." }
     }
 
     private fun dispatchPendingVoiceStart() {
