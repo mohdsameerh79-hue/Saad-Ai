@@ -1,0 +1,84 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../cloudflare/worker.js";
+
+function request(path, method = "POST", body) {
+  return new Request("https://saad-ai.test" + path, {
+    method,
+    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+}
+
+test("Worker health endpoint reports service status", async () => {
+  const response = await worker.fetch(request("/health", "GET"), {});
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok", service: "Saad AI" });
+});
+
+test("Worker chat rejects unsupported methods", async () => {
+  const response = await worker.fetch(request("/api/chat", "GET"), {});
+  assert.equal(response.status, 405);
+});
+
+test("Worker chat rejects malformed JSON", async () => {
+  const response = await worker.fetch(new Request("https://saad-ai.test/api/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{"
+  }), { AI: { run: async () => assert.fail("AI must not be called") } });
+  assert.equal(response.status, 400);
+});
+
+test("Worker chat requires a non-empty message", async () => {
+  const response = await worker.fetch(request("/api/chat", "POST", { message: "  " }), {
+    AI: { run: async () => assert.fail("AI must not be called") }
+  });
+  assert.equal(response.status, 400);
+});
+
+test("Worker chat returns 503 when the AI binding is unavailable", async () => {
+  const response = await worker.fetch(request("/api/chat", "POST", { message: "Hello" }), {});
+  assert.equal(response.status, 503);
+});
+
+test("Worker chat validates conversation context before calling AI", async () => {
+  const response = await worker.fetch(request("/api/chat", "POST", {
+    message: "current",
+    messages: [{ role: "assistant", content: "not the current user message" }]
+  }), { AI: { run: async () => assert.fail("AI must not be called") } });
+  assert.equal(response.status, 400);
+});
+
+test("Worker chat sends the selected model and returns the AI reply", async () => {
+  let model = "";
+  let input;
+  const response = await worker.fetch(request("/api/chat", "POST", {
+    message: "Assalamualaikum",
+    messages: [{ role: "user", content: "Assalamualaikum" }]
+  }), {
+    SAAD_AI_MODEL: "@cf/test/model",
+    AI: {
+      run: async (selectedModel, payload) => {
+        model = selectedModel;
+        input = payload;
+        return { response: "Wa alaikum assalam!" };
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(model, "@cf/test/model");
+  assert.equal(input.max_tokens, 700);
+  assert.equal(input.messages.at(-1).content, "Assalamualaikum");
+  assert.deepEqual(await response.json(), { reply: "Wa alaikum assalam!" });
+});
+
+test("Worker chat converts AI provider failures into a safe response", async () => {
+  const response = await worker.fetch(request("/api/chat", "POST", { message: "Hello" }), {
+    AI: { run: async () => { throw new Error("private provider detail"); } }
+  });
+  assert.equal(response.status, 502);
+  assert.deepEqual(await response.json(), {
+    error: "The AI service is temporarily unavailable. Please try again."
+  });
+});
