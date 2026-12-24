@@ -15,6 +15,6 @@ test("PWA and Android bundled web assets stay byte-for-byte identical", async ()
       readFile(new URL(`../${androidPath}`, import.meta.url), "utf8")
     ]);
     assert.equal(androidAsset, webAsset, `${webPath} differs from ${androidPath}`);
-    assert.equal(webAsset.includes("\\\\n"), false, `${webPath} contains a literal escaped newline`);
+    assert.equal(webAsset.includes("\\" + "n"), false, `${webPath} contains a literal escaped newline`);
   }
 });
