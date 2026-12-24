@@ -16,5 +16,7 @@ jobs:
           node-version: 22
       - name: Check browser JavaScript
         run: node --check app.js
+      - name: Check Cloudflare Worker JavaScript
+        run: node --check cloudflare/worker.js
       - name: Run backend tests
         run: npm test
