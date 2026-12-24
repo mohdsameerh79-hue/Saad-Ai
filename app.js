@@ -22,6 +22,9 @@ try {
 
 try { voiceEnabled = localStorage.getItem("saad-ai-voice-enabled") === "true"; } catch {}
 updateVoiceButton();
+speechLanguage.addEventListener("change", () => {
+  try { localStorage.setItem("saad-ai-speech-language", speechLanguage.value); } catch {}
+});
 renderHistory();
 
 function loadHistory() {
@@ -166,7 +169,6 @@ if (SpeechRecognition) {
   recognition.lang = speechLanguage.value;
   speechLanguage.addEventListener("change", () => {
     recognition.lang = speechLanguage.value;
-    try { localStorage.setItem("saad-ai-speech-language", speechLanguage.value); } catch {}
   });
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
@@ -184,7 +186,6 @@ if (SpeechRecognition) {
     if (hint.textContent === "Sun raha hoon...") hint.textContent = "Voice input band hua.";
   });
 } else {
-  speechLanguage.disabled = true;
   micButton.disabled = true;
   micButton.title = "Is browser mein voice recognition supported nahi hai";
   hint.textContent = "Is browser mein voice recognition supported nahi hai. Aap typing kar sakte hain.";
