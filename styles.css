@@ -15,3 +15,13 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#1
 @media(max-width:420px){.app{padding-left:13px;padding-right:13px}.welcome{padding:20px 16px 16px}.welcome-orb{right:14px;width:52px;height:52px}.history-label{gap:5px;font-size:8px}.history-label small{font-size:9px}.composer{padding:8px}.composer-tools{gap:5px}.language-select{min-width:74px;max-width:84px;padding:0 4px}.icon-button,.send{padding:0 10px}.send{gap:7px}.chat{max-height:52vh}}
 @media(min-width:700px){.app{padding-top:30px}.chat{max-height:60vh}.welcome{padding:27px 25px}}
 @media(prefers-reduced-motion:no-preference){.message{animation:rise .22s ease-out}@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}}
+
+
+.top-actions{display:flex;align-items:center;gap:8px}.settings-panel{margin:12px 0 16px;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--panel);display:grid;gap:11px}.settings-panel[hidden]{display:none}.settings-heading,.settings-actions{display:flex;align-items:center;justify-content:space-between;gap:9px}.settings-panel label{display:grid;gap:5px;color:var(--muted);font-size:11px}.settings-panel input,.settings-panel select,.settings-panel textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#10251b;color:var(--text);font:inherit;font-size:13px}.settings-panel input[type=color]{padding:3px;height:40px}.settings-note{margin:0;color:var(--muted);font-size:11px}.settings-panel .send{min-height:38px;border-radius:10px;padding:0 13px}
+:root[data-theme="midnight"]{--bg:#080d1b;--panel:#111a2c;--panel2:#19263b;--mint:#91baff;--mint2:#5b8ed8;--gold:#b8c8e8}
+:root[data-theme="light"]{color-scheme:light;--bg:#eef4f0;--panel:#ffffff;--panel2:#e5eee8;--line:rgba(25,60,40,.16);--text:#17291f;--muted:#536c5d;--mint:#248b5b;--mint2:#25865a;--gold:#9a762d}
+:root[data-theme="light"] body{background:radial-gradient(ellipse at 50% -15%,#d5eadb 0,transparent 48%),var(--bg);color:var(--text)}
+:root[data-theme="light"] .message,:root[data-theme="light"] .settings-panel{background:#fff}
+:root[data-theme="light"] .message p{color:#17291f}
+:root[data-theme="light"] .composer{background:#ffffffed}
+:root[data-theme="light"] .language-select,:root[data-theme="light"] .settings-panel input,:root[data-theme="light"] .settings-panel select,:root[data-theme="light"] .settings-panel textarea{background:#f4f8f5;color:#17291f}
