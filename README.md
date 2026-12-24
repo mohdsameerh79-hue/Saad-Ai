@@ -1,53 +1,54 @@
 # Saad AI
 
-Saad AI is an installable, mobile-first assistant interface designed for Hindi, Urdu and Hinglish conversations.
+Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and Hinglish.
 
-## Current foundation
+## Included
 
-- Responsive chat interface.
-- Browser speech-to-text where supported.
-- Browser text-to-speech.
-- Offline app-shell caching through a service worker.
-- Basic offline fallback replies.
-- Secure API integration point at `POST /api/chat`.
+- Responsive chat interface with browser speech-to-text and text-to-speech where supported.
+- Offline app-shell caching and a small rule-based offline fallback.
+- Cloudflare Pages Function at `functions/api/chat.js` for server-side AI requests.
+- Cloudflare Workers AI binding; model can be overridden with `SAAD_AI_MODEL`.
+- Basic GitHub Actions JavaScript syntax checks.
+
+## Deploy with Cloudflare Pages
+
+1. Import this GitHub repository into Cloudflare Pages.
+2. Set the production branch to `main` after the pull request is reviewed and merged.
+3. Keep the build command empty and set the output directory to `/` (the repository root).
+4. Ensure the Pages project uses the included `wrangler.toml` AI binding. If the dashboard requires it, enable Workers AI for the project.
+5. Deploy. The chat endpoint is served at `/api/chat`.
+
+The default model is `@cf/meta/llama-3.1-8b-instruct`. You can set the `SAAD_AI_MODEL` environment variable to another model supported by your Cloudflare account. Provider availability, usage limits and pricing depend on the account and can change.
 
 ## Run locally
 
-Serve this folder over HTTPS or localhost (service workers and microphone features require a secure context in supported browsers). For example:
+Serve the project over localhost or HTTPS. For the UI shell:
 
 ```bash
 python -m http.server 8000
 ```
 
-Then open `http://localhost:8000`.
+The static Python server does not execute the Pages Function, so AI chat will show a server-unavailable message locally. Use the Cloudflare Pages local development tooling to test the function and AI binding.
 
-## Connect an AI model safely
+## Security and privacy
 
-Implement a server-side `POST /api/chat` endpoint that accepts:
+- Provider credentials are not stored in browser JavaScript or committed to this repository.
+- The endpoint validates JSON input and limits each message to 4,000 characters.
+- Chat messages are sent to the configured AI service when the user submits them.
+- Do not add analytics or message logging without a clear user notice and privacy controls.
 
-```json
-{ "message": "User message", "language": "auto" }
-```
+## Current limitations
 
-and returns:
-
-```json
-{ "reply": "Assistant response" }
-```
-
-Keep provider API keys on the server in environment variables. Never place secrets in browser JavaScript or commit them to Git.
-
-## Important limitations
-
-- The current offline mode is a small rule-based fallback, not a local language model.
-- Speech recognition availability depends on the browser, device, language pack and microphone permission.
-- The API endpoint is a placeholder until a backend and AI provider are configured.
-- A mobile power-button shortcut cannot be reliably implemented by an ordinary web app; this needs an Android-native integration and explicit OS permissions.
+- Offline mode is a small rule-based fallback, not an offline language model.
+- Speech recognition depends on browser support, language packs and microphone permission.
+- Power-button activation requires a native Android app and explicit OS permissions; a normal web app cannot reliably capture it.
+- The default AI model and Workers AI binding must be available and enabled in the Cloudflare account.
+- The app has not yet been runtime-tested on target Android devices.
 
 ## Next milestones
 
-1. Add a secure backend and configurable AI provider.
-2. Add conversation history with user-controlled local storage.
-3. Improve Urdu language and voice selection.
-4. Build an Android app wrapper/native voice activation flow.
-5. Add tests, privacy controls and deployment automation.
+1. Deploy and test the AI endpoint.
+2. Add user-controlled conversation history and clear-chat controls.
+3. Improve Urdu speech recognition and voice selection.
+4. Build an Android wrapper and a permission-based voice activation flow.
+5. Expand automated tests and accessibility checks.
