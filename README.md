@@ -4,43 +4,55 @@ Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and 
 
 ## Included
 
-- Responsive chat interface with browser speech-to-text and text-to-speech where supported.
+- Responsive chat interface with browser speech-to-text.
+- Optional spoken replies with a user-controlled voice toggle.
 - Offline app-shell caching and a small rule-based offline fallback.
 - Cloudflare Pages Function at `functions/api/chat.js` for server-side AI requests.
 - Cloudflare Workers AI binding; model can be overridden with `SAAD_AI_MODEL`.
-- Basic GitHub Actions JavaScript syntax checks.
+- Automated backend tests using Node's built-in test runner.
 
 ## Deploy with Cloudflare Pages
 
 1. Import this GitHub repository into Cloudflare Pages.
 2. Set the production branch to `main` after the pull request is reviewed and merged.
 3. Keep the build command empty and set the output directory to `/` (the repository root).
-4. Ensure the Pages project uses the included `wrangler.toml` AI binding. If the dashboard requires it, enable Workers AI for the project.
+4. Ensure the Pages project uses the included `wrangler.toml` AI binding and enable Workers AI for the project.
 5. Deploy. The chat endpoint is served at `/api/chat`.
 
 The default model is `@cf/meta/llama-3.1-8b-instruct`. You can set the `SAAD_AI_MODEL` environment variable to another model supported by your Cloudflare account. Provider availability, usage limits and pricing depend on the account and can change.
 
-## Run locally
+## Run tests
 
-Serve the project over localhost or HTTPS. For the UI shell:
+Requires Node.js 22 or newer:
+
+```bash
+npm test
+node --check app.js
+```
+
+## Run the UI locally
+
+Serve the project over localhost or HTTPS:
 
 ```bash
 python -m http.server 8000
 ```
 
-The static Python server does not execute the Pages Function, so AI chat will show a server-unavailable message locally. Use the Cloudflare Pages local development tooling to test the function and AI binding.
+The static Python server does not execute the Pages Function, so AI chat will show a server-unavailable message locally. Use Cloudflare Pages local development tooling to test the function and AI binding.
 
 ## Security and privacy
 
 - Provider credentials are not stored in browser JavaScript or committed to this repository.
-- The endpoint validates JSON input and limits each message to 4,000 characters.
+- The endpoint limits request bodies and messages, validates JSON input, and does not expose provider error details.
 - Chat messages are sent to the configured AI service when the user submits them.
+- Voice replies are off by default and can be enabled by the user.
 - Do not add analytics or message logging without a clear user notice and privacy controls.
 
 ## Current limitations
 
 - Offline mode is a small rule-based fallback, not an offline language model.
 - Speech recognition depends on browser support, language packs and microphone permission.
+- Voice output depends on voices installed on the device; Urdu voice availability varies.
 - Power-button activation requires a native Android app and explicit OS permissions; a normal web app cannot reliably capture it.
 - The default AI model and Workers AI binding must be available and enabled in the Cloudflare account.
 - The app has not yet been runtime-tested on target Android devices.
