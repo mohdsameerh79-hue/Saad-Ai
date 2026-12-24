@@ -1,6 +1,6 @@
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_BODY_LENGTH = 16000;
-const DEFAULT_MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const DEFAULT_MODEL = "@cf/zai-org/glm-4.7-flash";
 
 const SYSTEM_PROMPT = [
   "You are Saad AI, a helpful assistant.",
