@@ -25,21 +25,39 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var pendingLanguage = "hi-IN"
 
+    private var launchVoiceAfterLoad = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this) { status ->
             if (status == TextToSpeech.SUCCESS) tts?.language = Locale.forLanguageTag("hi-IN")
         }
+        launchVoiceAfterLoad = intent.getBooleanExtra("start_voice", false)
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
             settings.allowContentAccess = false
-            webViewClient = WebViewClient()
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    if (launchVoiceAfterLoad) {
+                        launchVoiceAfterLoad = false
+                        web.evaluateJavascript("window.SaadNative && window.SaadNative.startListening('hi-IN')", null)
+                    }
+                }
+            }
             addJavascriptInterface(Bridge(), "SaadNative")
         }
         setContentView(web)
         web.loadUrl("file:///android_asset/web/index.html")
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("start_voice", false)) {
+            web.evaluateJavascript("window.SaadNative && window.SaadNative.startListening('hi-IN')", null)
+        }
     }
 
     inner class Bridge {
