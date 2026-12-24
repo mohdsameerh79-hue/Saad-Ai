@@ -4,6 +4,7 @@ const promptInput = document.querySelector("#prompt");
 const micButton = document.querySelector("#mic");
 const voiceToggle = document.querySelector("#voiceToggle");
 const clearButton = document.querySelector("#clearChat");
+const speechLanguage = document.querySelector("#speechLanguage");
 const sendButton = form.querySelector(".send");
 const connection = document.querySelector("#connection");
 const hint = document.querySelector("#hint");
@@ -14,6 +15,10 @@ const MAX_HISTORY_MESSAGES = 50;
 const HISTORY_KEY = "saad-ai-chat-history";
 let voiceEnabled = false;
 let history = loadHistory();
+try {
+  const savedLanguage = localStorage.getItem("saad-ai-speech-language");
+  if (["hi-IN", "ur-PK", "en-IN"].includes(savedLanguage)) speechLanguage.value = savedLanguage;
+} catch {}
 
 try { voiceEnabled = localStorage.getItem("saad-ai-voice-enabled") === "true"; } catch {}
 updateVoiceButton();
@@ -158,7 +163,11 @@ form.addEventListener("submit", async (event) => {
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SpeechRecognition) {
   const recognition = new SpeechRecognition();
-  recognition.lang = "hi-IN";
+  recognition.lang = speechLanguage.value;
+  speechLanguage.addEventListener("change", () => {
+    recognition.lang = speechLanguage.value;
+    try { localStorage.setItem("saad-ai-speech-language", speechLanguage.value); } catch {}
+  });
   recognition.interimResults = false;
   recognition.maxAlternatives = 1;
   micButton.addEventListener("click", () => {
@@ -175,6 +184,7 @@ if (SpeechRecognition) {
     if (hint.textContent === "Sun raha hoon...") hint.textContent = "Voice input band hua.";
   });
 } else {
+  speechLanguage.disabled = true;
   micButton.disabled = true;
   micButton.title = "Is browser mein voice recognition supported nahi hai";
   hint.textContent = "Is browser mein voice recognition supported nahi hai. Aap typing kar sakte hain.";
