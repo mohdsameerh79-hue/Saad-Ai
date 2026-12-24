@@ -168,6 +168,14 @@ class MainActivity : Activity() {
             else speechResult("")
         }
     }
+    override fun onPause() {
+        recognizer?.cancel()
+        recognizer?.destroy()
+        recognizer = null
+        tts?.stop()
+        super.onPause()
+    }
+
     override fun onDestroy() {
         recognizer?.destroy(); tts?.stop(); tts?.shutdown(); io.shutdownNow(); web.destroy()
         super.onDestroy()
