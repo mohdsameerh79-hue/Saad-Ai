@@ -19,7 +19,9 @@ Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and 
 4. Ensure the Pages project uses the included `wrangler.toml` AI binding and enable Workers AI for the project.
 5. Deploy. The chat endpoint is served at `/api/chat`.
 
-The default model is `@cf/meta/llama-3.1-8b-instruct`. You can set the `SAAD_AI_MODEL` environment variable to another model supported by your Cloudflare account. Provider availability, usage limits and pricing depend on the account and can change.
+The default model is `@cf/zai-org/glm-4.7-flash`, a multilingual dialogue model. Cloudflare lists it among models available on the Workers Free plan. The free allocation is limited (currently 10,000 Neurons per day); usage beyond the free allocation may require a paid plan. Model access, limits and pricing can change. See the [model details](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/) and [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+
+You can set the `SAAD_AI_MODEL` environment variable to another model supported by your Cloudflare account.
 
 ## Run tests
 
@@ -54,7 +56,7 @@ The static Python server does not execute the Pages Function, so AI chat will sh
 - Speech recognition depends on browser support, language packs and microphone permission.
 - Voice output depends on voices installed on the device; Urdu voice availability varies.
 - Power-button activation requires a native Android app and explicit OS permissions; a normal web app cannot reliably capture it.
-- The default AI model and Workers AI binding must be available and enabled in the Cloudflare account.
+- The Cloudflare Pages project and Workers AI binding must be deployed and enabled before live AI chat works.
 - The app has not yet been runtime-tested on target Android devices.
 
 ## Next milestones
