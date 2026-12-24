@@ -6,11 +6,29 @@ const worker = await readFile(new URL("../cloudflare/worker.js", import.meta.url
 const webIndex = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
 test("Worker embedded HTML does not contain literal escaped newline artifacts", () => {
-  assert.equal(worker.includes("\\\\n"), false);
+  assert.equal(worker.includes(String.fromCharCode(92, 92) + "n"), false);
 });
 
 test("Worker serves the same HTML entry point as the PWA", () => {
-  const match = worker.match(/const ASSETS=\{\s*"\/":("(?:\\.|[^"\\])*")/s);
-  assert.ok(match, "Worker root HTML asset should exist");
-  assert.equal(JSON.parse(match[1]), webIndex);
+  const marker = 'const ASSETS={"/":';
+  const markerIndex = worker.indexOf(marker);
+  assert.notEqual(markerIndex, -1, "Worker root HTML asset should exist");
+
+  const valueStart = markerIndex + marker.length;
+  let valueEnd = valueStart + 1;
+  let escaped = false;
+  for (; valueEnd < worker.length; valueEnd++) {
+    const character = worker[valueEnd];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (character === String.fromCharCode(92)) {
+      escaped = true;
+      continue;
+    }
+    if (character === '"') break;
+  }
+
+  assert.equal(JSON.parse(worker.slice(valueStart, valueEnd + 1)), webIndex);
 });
