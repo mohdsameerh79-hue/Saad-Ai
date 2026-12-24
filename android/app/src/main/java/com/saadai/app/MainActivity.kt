@@ -12,7 +12,6 @@ import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.core.app.ActivityCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -48,7 +47,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 pendingLanguage = language
                 if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    ActivityCompat.requestPermissions(this@MainActivity, arrayOf(Manifest.permission.RECORD_AUDIO), 701)
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 701)
                 } else listen(language)
             }
         }
