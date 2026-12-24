@@ -3,16 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const worker = await readFile(new URL("../cloudflare/worker.js", import.meta.url), "utf8");
-const webIndex = await readFile(new URL("../index.html", import.meta.url), "utf8");
 
-test("Worker embedded HTML does not contain literal escaped newline artifacts", () => {
-  assert.equal(worker.includes(String.fromCharCode(92, 92) + "n"), false);
-});
-
-test("Worker serves the same HTML entry point as the PWA", () => {
-  const marker = 'const ASSETS={"/":';
+function readEmbeddedAsset(path) {
+  const marker = JSON.stringify(path) + ":";
   const markerIndex = worker.indexOf(marker);
-  assert.notEqual(markerIndex, -1, "Worker root HTML asset should exist");
+  assert.notEqual(markerIndex, -1, `Worker asset ${path} should exist`);
 
   const valueStart = markerIndex + marker.length;
   let valueEnd = valueStart + 1;
@@ -30,5 +25,25 @@ test("Worker serves the same HTML entry point as the PWA", () => {
     if (character === '"') break;
   }
 
-  assert.equal(JSON.parse(worker.slice(valueStart, valueEnd + 1)), webIndex);
+  return JSON.parse(worker.slice(valueStart, valueEnd + 1));
+}
+
+test("Worker embedded assets match the PWA source files", async () => {
+  const pairs = [
+    ["/", "../index.html"],
+    ["/app.js", "../app.js"],
+    ["/styles.css", "../styles.css"],
+    ["/manifest.webmanifest", "../manifest.webmanifest"],
+    ["/sw.js", "../sw.js"],
+    ["/logo.svg", "../logo.svg"]
+  ];
+
+  for (const [path, file] of pairs) {
+    const source = await readFile(new URL(file, import.meta.url), "utf8");
+    assert.equal(readEmbeddedAsset(path), source, `Worker asset ${path} differs from ${file}`);
+  }
+});
+
+test("Worker embedded assets contain no doubled escaped-newline artifacts", () => {
+  assert.equal(worker.includes(String.fromCharCode(92, 92) + "n"), false);
 });
