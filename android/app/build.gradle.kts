@@ -1,5 +1,5 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-val apiBase = providers.gradleProperty("saadApiBaseUrl").orElse("").get().trimEnd('/')
+val apiBase = providers.gradleProperty("saadApiBaseUrl").orElse("https://saad-ai-api.saad-ai-assistant-2026.workers.dev").get().trimEnd('/')
 android {
     namespace = "com.saadai.app"
     compileSdk = 35
