@@ -68,3 +68,22 @@ The static Python server does not execute the Pages Function, so AI chat will sh
 2. Improve Urdu speech recognition and voice selection.
 3. Build an Android wrapper and a permission-based voice activation flow.
 4. Expand automated tests and accessibility checks.
+
+
+## Saad AI 1.2 upgrade
+
+This upgrade adds the branded Android launcher icon, remote theme/welcome settings, an in-app settings panel, and a persistent Cloudflare KV store for public UI settings. Android chat history remains on-device.
+
+### Cloudflare Worker configuration
+
+The Worker uses the following bindings:
+
+- AI binding: `AI`
+- KV namespace binding: `SAAD_SETTINGS` (namespace title: `saad-ai-public-settings`)
+- Secret: `SAAD_ADMIN_TOKEN` (set this as a Worker secret; never commit its value)
+
+The KV namespace ID is configured in `cloudflare/wrangler.toml`. Before using **Save remotely** in the app, add the Worker secret `SAAD_ADMIN_TOKEN` in Cloudflare Dashboard → Workers & Pages → saad-ai-api → Settings → Variables and Secrets. Use a long, unique secret and keep it private. Enter that same value in the app's Admin Settings panel. The public settings GET endpoint does not expose the secret.
+
+### Update behavior
+
+Theme, accent colour, welcome title/message, and assistant display name are fetched from the Worker and can be changed without rebuilding the APK once the Worker bindings and secret are configured. Structural UI changes and native Android features still require a new APK. The PWA service worker refreshes its cached shell when a new web build is deployed.

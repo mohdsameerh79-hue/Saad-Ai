@@ -58,7 +58,7 @@ test("uses the current multilingual free-tier default model", async () => {
     }
   ));
   assert.equal(response.status, 200);
-  assert.equal(usedModel, "@cf/zai-org/glm-4.7-flash");
+  assert.equal(usedModel, "@cf/openai/gpt-oss-20b");
 });
 
 test("passes recent conversation context to the model", async () => {

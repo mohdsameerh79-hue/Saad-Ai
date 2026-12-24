@@ -23,3 +23,53 @@ else{micButton.disabled=true;hint.textContent="Is browser mein voice recognition
 function updateConnection(){connection.textContent=navigator.onLine?"Online · AI server required":"Offline mode";}
 window.addEventListener("online",updateConnection);window.addEventListener("offline",updateConnection);updateConnection();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+
+
+/* Remote settings: fetched from Worker, safely applied to bundled and PWA UI. */
+const SETTINGS_API = "https://saad-ai-api.saad-ai-assistant-2026.workers.dev/api/settings";
+const settingsPanel = document.querySelector("#settingsPanel");
+const settingsStatus = document.querySelector("#settingsStatus");
+const settingFields = {
+  theme: document.querySelector("#adminTheme"),
+  accent: document.querySelector("#adminAccent"),
+  welcomeTitle: document.querySelector("#adminWelcomeTitle"),
+  welcomeText: document.querySelector("#adminWelcomeText"),
+  assistantName: document.querySelector("#adminAssistantName")
+};
+function applyRemoteSettings(s) {
+  if (!s || typeof s !== "object") return;
+  const themes = ["emerald", "midnight", "light"];
+  if (themes.includes(s.theme)) document.documentElement.dataset.theme = s.theme;
+  if (typeof s.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(s.accent)) document.documentElement.style.setProperty("--mint", s.accent);
+  const title = document.querySelector(".welcome h2");
+  const message = document.querySelector(".welcome>p:not(.eyebrow)");
+  if (title && typeof s.welcomeTitle === "string") { title.textContent = s.welcomeTitle; const dot=document.createElement("span");dot.textContent=".";title.append(dot); }
+  if (message && typeof s.welcomeText === "string") message.textContent = s.welcomeText;
+  document.querySelectorAll(".brand-copy h1").forEach(el=>{if(typeof s.assistantName==="string"){const parts=s.assistantName.split(/\s+/);el.textContent=parts.shift()||"Saad";if(parts.length){const em=document.createElement("em");em.textContent=" "+parts.join(" ");el.append(em);}}});
+  if (settingFields.theme && themes.includes(s.theme)) settingFields.theme.value=s.theme;
+  for (const k of ["accent","welcomeTitle","welcomeText","assistantName"]) if(settingFields[k] && typeof s[k]==="string") settingFields[k].value=s[k];
+}
+async function loadRemoteSettings(showStatus=false) {
+  try {
+    const response=await fetch(SETTINGS_API,{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok || !data.settings) throw new Error(data.error||"Settings load failed");
+    applyRemoteSettings(data.settings);
+    if(showStatus && settingsStatus) settingsStatus.textContent="Remote settings loaded.";
+  } catch(e) { if(showStatus && settingsStatus) settingsStatus.textContent=e.message||"Settings server unavailable."; }
+}
+document.querySelector("#settingsOpen")?.addEventListener("click",()=>{settingsPanel.hidden=false;loadRemoteSettings(true);});
+document.querySelector("#settingsClose")?.addEventListener("click",()=>{settingsPanel.hidden=true;});
+document.querySelector("#settingsLoad")?.addEventListener("click",()=>loadRemoteSettings(true));
+document.querySelector("#settingsSave")?.addEventListener("click",async()=>{
+  const token=document.querySelector("#adminToken").value.trim();
+  if(!token){settingsStatus.textContent="Admin token enter karein.";return;}
+  const settings={};for(const [key,input] of Object.entries(settingFields))settings[key]=input.value;
+  const button=document.querySelector("#settingsSave");button.disabled=true;settingsStatus.textContent="Saving...";
+  try{
+    const response=await fetch(SETTINGS_API,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({settings})});
+    const data=await response.json();if(!response.ok)throw new Error(data.error||"Save failed");
+    applyRemoteSettings(data.settings);settingsStatus.textContent="Settings Cloudflare par save ho gayi.";
+  }catch(e){settingsStatus.textContent=e.message||"Save nahi ho saka.";}finally{button.disabled=false;}
+});
+loadRemoteSettings();
