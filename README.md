@@ -5,7 +5,7 @@ Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and 
 ## Included
 
 - Responsive chat interface with browser speech-to-text.
-- Optional spoken replies with a user-controlled voice toggle.
+- Optional spoken replies with a user-controlled voice toggle and Hindi/Urdu/English voice-language selection.
 - Multi-turn chat context: the most recent seven messages are sent for each AI reply.
 - Conversation history stored locally in the current browser (last 50 messages), with a clear-chat control.
 - Offline app-shell caching and a small rule-based offline fallback.
@@ -56,7 +56,7 @@ The static Python server does not execute the Pages Function, so AI chat will sh
 ## Current limitations
 
 - Offline mode is a small rule-based fallback, not an offline language model.
-- Speech recognition depends on browser support, language packs and microphone permission.
+- Speech recognition depends on browser support, selected language packs and microphone permission; Urdu recognition support varies by browser.
 - Voice output depends on voices installed on the device; Urdu voice availability varies.
 - Power-button activation requires a native Android app and explicit OS permissions; a normal web app cannot reliably capture it.
 - The Cloudflare Pages project and Workers AI binding must be deployed and enabled before live AI chat works.
