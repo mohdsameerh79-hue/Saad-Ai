@@ -1,5 +1,6 @@
 const MAX_MESSAGE_LENGTH = 4000;
-const MAX_BODY_LENGTH = 16000;
+const MAX_BODY_LENGTH = 32000;
+const MAX_CONTEXT_MESSAGES = 7;
 const DEFAULT_MODEL = "@cf/zai-org/glm-4.7-flash";
 
 const SYSTEM_PROMPT = [
@@ -55,16 +56,33 @@ export async function onRequestPost({ request, env }) {
     return json({ error: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer.` }, 413);
   }
 
+  let conversation = [{ role: "user", content: message }];
+  if (body.messages !== undefined) {
+    if (!Array.isArray(body.messages) || body.messages.length > MAX_CONTEXT_MESSAGES) {
+      return json({ error: "Conversation context is invalid or too long." }, 400);
+    }
+    conversation = [];
+    for (const item of body.messages) {
+      if (!item || !["user", "assistant"].includes(item.role) ||
+          typeof item.content !== "string" || !item.content.trim() ||
+          item.content.length > MAX_MESSAGE_LENGTH) {
+        return json({ error: "Conversation contains an invalid message." }, 400);
+      }
+      conversation.push({ role: item.role, content: item.content.trim() });
+    }
+    const last = conversation[conversation.length - 1];
+    if (!last || last.role !== "user" || last.content !== message) {
+      return json({ error: "Conversation must end with the current user message." }, 400);
+    }
+  }
+
   if (!env.AI || typeof env.AI.run !== "function") {
     return json({ error: "AI service is not configured. Enable the Cloudflare AI binding." }, 503);
   }
 
   try {
     const result = await env.AI.run(env.SAAD_AI_MODEL || DEFAULT_MODEL, {
-      messages: [
-        { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: message }
-      ],
+      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...conversation],
       max_tokens: 700
     });
     const reply = typeof result?.response === "string" ? result.response.trim() : "";
