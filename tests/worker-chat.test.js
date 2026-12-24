@@ -57,7 +57,6 @@ test("Worker chat sends the selected model and returns the AI reply", async () =
     message: "Assalamualaikum",
     messages: [{ role: "user", content: "Assalamualaikum" }]
   }), {
-    SAAD_AI_MODEL: "@cf/test/model",
     AI: {
       run: async (selectedModel, payload) => {
         model = selectedModel;
@@ -67,7 +66,7 @@ test("Worker chat sends the selected model and returns the AI reply", async () =
     }
   });
   assert.equal(response.status, 200);
-  assert.equal(model, "@cf/test/model");
+  assert.equal(model, "@cf/openai/gpt-oss-20b");
   assert.equal(input.max_tokens, 700);
   assert.equal(input.messages.at(-1).content, "Assalamualaikum");
   assert.deepEqual(await response.json(), { reply: "Wa alaikum assalam!" });
