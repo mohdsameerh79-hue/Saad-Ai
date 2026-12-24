@@ -6,6 +6,7 @@ Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and 
 
 - Responsive chat interface with browser speech-to-text.
 - Optional spoken replies with a user-controlled voice toggle.
+- Multi-turn chat context: the most recent seven messages are sent for each AI reply.
 - Conversation history stored locally in the current browser (last 50 messages), with a clear-chat control.
 - Offline app-shell caching and a small rule-based offline fallback.
 - Cloudflare Pages Function at `functions/api/chat.js` for server-side AI requests.
@@ -46,8 +47,8 @@ The static Python server does not execute the Pages Function, so AI chat will sh
 ## Security and privacy
 
 - Provider credentials are not stored in browser JavaScript or committed to this repository.
-- The endpoint limits request bodies and messages, validates JSON input, and does not expose provider error details.
-- Chat messages are sent to the configured AI service when the user submits them.
+- The endpoint limits request bodies and messages, validates JSON input and conversation roles, and does not expose provider error details.
+- Chat messages and the latest seven turns of context are sent to the configured AI service when the user submits a message.
 - Conversation history is stored only in the browser's local storage on the current device, limited to the last 50 messages, and can be cleared from the UI. It is not synced or backed up by this app.
 - Voice replies are off by default and can be enabled by the user.
 - Do not add analytics or message logging without a clear user notice and privacy controls.
