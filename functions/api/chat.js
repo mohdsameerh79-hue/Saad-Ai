@@ -1,7 +1,7 @@
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_BODY_LENGTH = 32000;
 const MAX_CONTEXT_MESSAGES = 7;
-const DEFAULT_MODEL = "@cf/zai-org/glm-4.7-flash";
+const DEFAULT_MODEL = "@cf/openai/gpt-oss-20b";
 
 const SYSTEM_PROMPT = [
   "You are Saad AI, a helpful assistant.",
