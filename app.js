@@ -6,8 +6,8 @@ const sendButton = form.querySelector(".send");
 const connection = document.querySelector("#connection");
 const hint = document.querySelector("#hint");
 
-const SYSTEM_GREETING = "Assalamualaikum! Main Saad AI hoon. Kaise madad karun?";
-const API_ENDPOINT = "/api/chat"; // Connect a secure server endpoint; never put API keys in this file.
+const API_ENDPOINT = "/api/chat";
+const MAX_MESSAGE_LENGTH = 4000;
 
 function addMessage(role, text) {
   const article = document.createElement("article");
@@ -27,8 +27,8 @@ function offlineReply(input) {
   const text = input.toLowerCase();
   if (/salam|assalam|السلام/.test(text)) return "Wa alaikum assalam! Sab khairiyat? Bataiye, main kis kaam mein madad karun?";
   if (/time|samay|waqt/.test(text)) return "Main abhi device ka local time check nahi kar sakta. Aap apne phone ki clock dekh sakte hain.";
-  if (/hello|hi|kaise ho|kaisa hai/.test(text)) return "Main theek se kaam karne ke liye taiyar hoon. Aap bataiye, kya karna hai?";
-  return "Abhi internet ya AI server available nahi hai. Main basic offline mode mein hoon. Online jawab ke liye baad mein dobara koshish karein.";
+  if (/hello|hi|kaise ho|kaisa hai/.test(text)) return "Main taiyar hoon. Aap bataiye, kya karna hai?";
+  return "Aap abhi offline hain. Internet aane par main AI server se jawab de sakunga.";
 }
 
 async function getReply(message) {
@@ -39,12 +39,16 @@ async function getReply(message) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message, language: "auto" })
     });
-    if (!response.ok) throw new Error("AI server request failed");
-    const data = await response.json();
-    if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("Invalid AI response");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return data.error || "AI server abhi jawab nahi de raha. Thodi der baad dobara koshish karein.";
+    }
+    if (typeof data.reply !== "string" || !data.reply.trim()) {
+      return "AI server se sahi jawab nahi mila. Dobara koshish karein.";
+    }
     return data.reply.trim();
   } catch {
-    return offlineReply(message);
+    return "AI server se connection nahi ho saka. Internet connection check karke dobara koshish karein.";
   }
 }
 
@@ -60,15 +64,23 @@ function speak(text) {
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const message = promptInput.value.trim();
-  if (!message) return;
+  if (!message || sendButton.disabled) return;
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    hint.textContent = `Message ${MAX_MESSAGE_LENGTH} characters se chhota rakhein.`;
+    return;
+  }
+
   addMessage("user", message);
   promptInput.value = "";
   sendButton.disabled = true;
   const pending = addMessage("assistant", "Ek pal...");
-  const reply = await getReply(message);
-  pending.querySelector("p").textContent = reply;
-  sendButton.disabled = false;
-  promptInput.focus();
+  try {
+    const reply = await getReply(message);
+    pending.querySelector("p").textContent = reply;
+  } finally {
+    sendButton.disabled = false;
+    promptInput.focus();
+  }
 });
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -97,7 +109,7 @@ if (SpeechRecognition) {
 }
 
 function updateConnection() {
-  connection.textContent = navigator.onLine ? "Online · API needed" : "Offline mode";
+  connection.textContent = navigator.onLine ? "Online · AI server required" : "Offline mode";
 }
 window.addEventListener("online", updateConnection);
 window.addEventListener("offline", updateConnection);
