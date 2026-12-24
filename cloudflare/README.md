@@ -16,6 +16,6 @@ Live URL: https://saad-ai-api.saad-ai-assistant-2026.workers.dev
 
 Health check: https://saad-ai-api.saad-ai-assistant-2026.workers.dev/health
 
-AI model: `@cf/zai-org/glm-4.7-flash`. The Workers AI binding is named `AI`. Free allocations are limited and may change.
+AI model: `@cf/openai/gpt-oss-20b`. The Workers AI binding is named `AI`. Free allocations are limited and may change.
 
-The UI assets are embedded from the main branch at deployment time. When updating the web UI, refresh the `ASSETS` object in `worker.js` before redeploying.
+The Worker serves a copy of the web UI embedded in `worker.js`. Keep the embedded files synchronized with the root PWA files and the Android bundled web assets. The automated asset-parity test checks that these copies match.
