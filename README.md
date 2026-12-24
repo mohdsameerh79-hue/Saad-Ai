@@ -6,6 +6,7 @@ Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and 
 
 - Responsive chat interface with browser speech-to-text.
 - Optional spoken replies with a user-controlled voice toggle.
+- Conversation history stored locally in the current browser (last 50 messages), with a clear-chat control.
 - Offline app-shell caching and a small rule-based offline fallback.
 - Cloudflare Pages Function at `functions/api/chat.js` for server-side AI requests.
 - Cloudflare Workers AI binding; model can be overridden with `SAAD_AI_MODEL`.
@@ -47,6 +48,7 @@ The static Python server does not execute the Pages Function, so AI chat will sh
 - Provider credentials are not stored in browser JavaScript or committed to this repository.
 - The endpoint limits request bodies and messages, validates JSON input, and does not expose provider error details.
 - Chat messages are sent to the configured AI service when the user submits them.
+- Conversation history is stored only in the browser's local storage on the current device, limited to the last 50 messages, and can be cleared from the UI. It is not synced or backed up by this app.
 - Voice replies are off by default and can be enabled by the user.
 - Do not add analytics or message logging without a clear user notice and privacy controls.
 
@@ -62,7 +64,6 @@ The static Python server does not execute the Pages Function, so AI chat will sh
 ## Next milestones
 
 1. Deploy and test the AI endpoint.
-2. Add user-controlled conversation history and clear-chat controls.
-3. Improve Urdu speech recognition and voice selection.
-4. Build an Android wrapper and a permission-based voice activation flow.
-5. Expand automated tests and accessibility checks.
+2. Improve Urdu speech recognition and voice selection.
+3. Build an Android wrapper and a permission-based voice activation flow.
+4. Expand automated tests and accessibility checks.
