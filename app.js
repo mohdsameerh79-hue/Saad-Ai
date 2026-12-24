@@ -3,15 +3,51 @@ const form = document.querySelector("#composer");
 const promptInput = document.querySelector("#prompt");
 const micButton = document.querySelector("#mic");
 const voiceToggle = document.querySelector("#voiceToggle");
+const clearButton = document.querySelector("#clearChat");
 const sendButton = form.querySelector(".send");
 const connection = document.querySelector("#connection");
 const hint = document.querySelector("#hint");
 
 const API_ENDPOINT = "/api/chat";
 const MAX_MESSAGE_LENGTH = 4000;
+const MAX_HISTORY_MESSAGES = 50;
+const HISTORY_KEY = "saad-ai-chat-history";
 let voiceEnabled = false;
+let history = loadHistory();
+
 try { voiceEnabled = localStorage.getItem("saad-ai-voice-enabled") === "true"; } catch {}
 updateVoiceButton();
+renderHistory();
+
+function loadHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter((item) =>
+      item && ["user", "assistant"].includes(item.role) &&
+      typeof item.text === "string" && item.text.length <= MAX_MESSAGE_LENGTH
+    ).slice(-MAX_HISTORY_MESSAGES);
+  } catch {
+    return [];
+  }
+}
+
+function saveHistory() {
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)));
+  } catch {
+    hint.textContent = "Chat history is only in this device; browser storage is unavailable or full.";
+  }
+}
+
+function renderHistory() {
+  chat.replaceChildren();
+  if (!history.length) {
+    addMessage("assistant", "Kaise madad karun?", false);
+    return;
+  }
+  history.forEach((item) => addMessage(item.role, item.text, false));
+}
 
 function updateVoiceButton() {
   voiceToggle.textContent = voiceEnabled ? "🔊" : "🔇";
@@ -26,7 +62,15 @@ voiceToggle.addEventListener("click", () => {
   updateVoiceButton();
 });
 
-function addMessage(role, text) {
+clearButton.addEventListener("click", () => {
+  if (history.length && !window.confirm("Is device par saved chat history clear kar dein?")) return;
+  history = [];
+  saveHistory();
+  renderHistory();
+  hint.textContent = "Chat history is device se clear kar di gayi.";
+});
+
+function addMessage(role, text, persist = true) {
   const article = document.createElement("article");
   article.className = `message ${role}`;
   const sender = document.createElement("span");
@@ -37,6 +81,11 @@ function addMessage(role, text) {
   article.append(sender, body);
   chat.append(article);
   chat.scrollTop = chat.scrollHeight;
+  if (persist) {
+    history.push({ role, text });
+    history = history.slice(-MAX_HISTORY_MESSAGES);
+    saveHistory();
+  }
   return article;
 }
 
@@ -90,11 +139,16 @@ form.addEventListener("submit", async (event) => {
   addMessage("user", message);
   promptInput.value = "";
   sendButton.disabled = true;
-  const pending = addMessage("assistant", "Ek pal...");
+  const pending = addMessage("assistant", "Ek pal...", false);
   try {
     const reply = await getReply(message);
     pending.querySelector("p").textContent = reply;
+    history.push({ role: "assistant", text: reply });
+    history = history.slice(-MAX_HISTORY_MESSAGES);
+    saveHistory();
     speak(reply);
+  } catch {
+    pending.querySelector("p").textContent = "Kuchh gadbad hui. Dobara koshish karein.";
   } finally {
     sendButton.disabled = false;
     promptInput.focus();
