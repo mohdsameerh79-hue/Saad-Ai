@@ -1,7 +1,7 @@
 name: Android build
 on:
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "cloudflare/**", ".github/workflows/android.yml"]
   push:
     branches: ["main", "feature/saad-ai-android"]
     paths: ["android/**", ".github/workflows/android.yml"]
