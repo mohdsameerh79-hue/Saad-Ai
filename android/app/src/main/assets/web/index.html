@@ -2,9 +2,9 @@
 <html lang="hi">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <meta name="description" content="Saad AI — Hindi, Urdu and Hinglish voice assistant">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#081712">
+  <meta name="description" content="Saad AI — your Hindi, Urdu and Hinglish assistant">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="stylesheet" href="./styles.css">
   <title>Saad AI</title>
@@ -12,38 +12,44 @@
 <body>
   <main class="app">
     <header class="topbar">
-      <div class="brand-mark" aria-hidden="true">S</div>
-      <div><h1>Saad AI</h1><p>Your helpful voice assistant</p></div>
-      <span id="connection" class="status">Offline-ready</span>
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true"><span>S</span><i></i></div>
+        <div class="brand-copy"><h1>Saad <em>AI</em></h1><p>Your personal assistant</p></div>
+      </div>
+      <span id="connection" class="status"><i></i> Connecting</span>
     </header>
     <section class="welcome" aria-label="Welcome">
-      <p class="eyebrow">ASSISTANT</p>
-      <h2>Assalamualaikum!</h2>
+      <div class="welcome-orb" aria-hidden="true">✦</div>
+      <p class="eyebrow">YOUR SPACE · YOUR ASSISTANT</p>
+      <h2>Assalamualaikum<span>.</span></h2>
       <p>Main Saad AI hoon. Hindi, Urdu ya Hinglish mein baat karein.</p>
+      <div class="welcome-tags"><span>✧ Smart replies</span><span>◉ Voice ready</span><span>⌁ Private chats</span></div>
     </section>
     <div class="history-tools">
-      <span>Recent chats · is device par saved</span>
-      <button id="clearChat" type="button" class="clear-button">Clear chat</button>
+      <div class="history-label"><span class="history-dot"></span><span>YOUR CONVERSATION</span><small>· is device par saved</small></div>
+      <button id="clearChat" type="button" class="clear-button"><span>↺</span> Clear</button>
     </div>
     <section id="chat" class="chat" aria-live="polite" aria-label="Chat messages">
-      <article class="message assistant"><span class="sender">Saad AI</span><p>Kaise madad karun?</p></article>
+      <article class="message assistant"><div class="message-head"><span class="avatar">S</span><span class="sender">Saad AI</span><span class="message-time">NOW</span></div><p>Kaise madad karun?</p></article>
     </section>
     <form id="composer" class="composer">
       <label class="sr-only" for="prompt">Apna message likhein</label>
-      <textarea id="prompt" rows="1" maxlength="4000" placeholder="Yahan likhein..." required></textarea>
-      <label class="sr-only" for="speechLanguage">Voice language</label>
-      <select id="speechLanguage" class="language-select" aria-label="Voice language">
-        <option value="hi-IN">हिन्दी</option>
-        <option value="ur-PK">اردو</option>
-        <option value="en-IN">English</option>
-      </select>
-      <button id="voiceToggle" class="icon-button" type="button" aria-pressed="false" title="Voice replies off">🔇</button>
-      <button id="mic" class="icon-button" type="button" aria-label="Voice input" title="Voice input">🎙</button>
-      <button class="send" type="submit">Send</button>
+      <div class="composer-field"><span class="compose-spark">✧</span><textarea id="prompt" rows="1" maxlength="4000" placeholder="Yahan apna message likhein..." required></textarea></div>
+      <div class="composer-tools">
+        <label class="sr-only" for="speechLanguage">Voice language</label>
+        <select id="speechLanguage" class="language-select" aria-label="Voice language">
+          <option value="hi-IN">हिन्दी</option>
+          <option value="ur-PK">اردو</option>
+          <option value="en-IN">English</option>
+        </select>
+        <button id="voiceToggle" class="icon-button voice-toggle" type="button" aria-pressed="false" title="Voice replies off" aria-label="Toggle voice replies">◖))</button>
+        <button id="mic" class="icon-button mic-button" type="button" aria-label="Voice input" title="Voice input">🎙</button>
+        <button class="send" type="submit"><span>Send</span><b>➤</b></button>
+      </div>
     </form>
-    <p id="hint" class="hint">Voice input browser support aur microphone permission par depend karta hai.</p>
-    <p class="privacy-note">Privacy: chats sirf is browser ke local storage mein rehti hain. Server par chat history save nahi hoti. Clear chat se is device ki saved history mit jaati hai.</p>
-    <footer>Saad AI · Early preview</footer>
+    <p id="hint" class="hint">🎙 Voice input ke liye microphone permission zaroori hai.</p>
+    <div class="privacy-note"><span>◇</span> Your chats stay on this device. Server par chat history save nahi hoti.</div>
+    <footer><span class="footer-mark">S</span> SAAD AI <i>·</i> MADE TO HELP</footer>
   </main>
   <script src="./app.js" defer></script>
 </body>
