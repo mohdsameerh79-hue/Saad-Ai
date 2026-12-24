@@ -2,12 +2,29 @@ const chat = document.querySelector("#chat");
 const form = document.querySelector("#composer");
 const promptInput = document.querySelector("#prompt");
 const micButton = document.querySelector("#mic");
+const voiceToggle = document.querySelector("#voiceToggle");
 const sendButton = form.querySelector(".send");
 const connection = document.querySelector("#connection");
 const hint = document.querySelector("#hint");
 
 const API_ENDPOINT = "/api/chat";
 const MAX_MESSAGE_LENGTH = 4000;
+let voiceEnabled = false;
+try { voiceEnabled = localStorage.getItem("saad-ai-voice-enabled") === "true"; } catch {}
+updateVoiceButton();
+
+function updateVoiceButton() {
+  voiceToggle.textContent = voiceEnabled ? "🔊" : "🔇";
+  voiceToggle.setAttribute("aria-pressed", String(voiceEnabled));
+  voiceToggle.title = voiceEnabled ? "Voice replies on" : "Voice replies off";
+}
+
+voiceToggle.addEventListener("click", () => {
+  voiceEnabled = !voiceEnabled;
+  try { localStorage.setItem("saad-ai-voice-enabled", String(voiceEnabled)); } catch {}
+  if (!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+  updateVoiceButton();
+});
 
 function addMessage(role, text) {
   const article = document.createElement("article");
@@ -53,10 +70,10 @@ async function getReply(message) {
 }
 
 function speak(text) {
-  if (!("speechSynthesis" in window)) return;
+  if (!voiceEnabled || !("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "hi-IN";
+  utterance.lang = /[\u0600-\u06FF]/.test(text) ? "ur-PK" : "hi-IN";
   utterance.rate = 0.96;
   window.speechSynthesis.speak(utterance);
 }
@@ -77,6 +94,7 @@ form.addEventListener("submit", async (event) => {
   try {
     const reply = await getReply(message);
     pending.querySelector("p").textContent = reply;
+    speak(reply);
   } finally {
     sendButton.disabled = false;
     promptInput.focus();
