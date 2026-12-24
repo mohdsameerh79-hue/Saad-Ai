@@ -3,7 +3,7 @@ on:
   pull_request:
     paths: ["android/**", "cloudflare/**", ".github/workflows/android.yml"]
   push:
-    branches: ["main", "feature/saad-ai-android"]
+    branches: ["main", "feature/saad-ai-android", "feature/saad-ai-stable-signing"]
     paths: ["android/**", "cloudflare/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
@@ -11,6 +11,11 @@ permissions:
 jobs:
   debug-apk:
     runs-on: ubuntu-latest
+    env:
+      SAAD_ANDROID_KEYSTORE_BASE64: ${{ secrets.SAAD_ANDROID_KEYSTORE_BASE64 }}
+      SAAD_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.SAAD_ANDROID_KEYSTORE_PASSWORD }}
+      SAAD_ANDROID_KEY_ALIAS: ${{ secrets.SAAD_ANDROID_KEY_ALIAS }}
+      SAAD_ANDROID_KEY_PASSWORD: ${{ secrets.SAAD_ANDROID_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -36,4 +41,19 @@ jobs:
         with:
           name: saad-ai-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Prepare persistent release signing key
+        if: ${{ env.SAAD_ANDROID_KEYSTORE_BASE64 != '' && env.SAAD_ANDROID_KEYSTORE_PASSWORD != '' && env.SAAD_ANDROID_KEY_ALIAS != '' && env.SAAD_ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          printf '%s' "$SAAD_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/saad-ai-release.jks"
+          echo "SAAD_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/saad-ai-release.jks" >> "$GITHUB_ENV"
+      - name: Build persistently signed release APK
+        if: ${{ env.SAAD_ANDROID_KEYSTORE_BASE64 != '' && env.SAAD_ANDROID_KEYSTORE_PASSWORD != '' && env.SAAD_ANDROID_KEY_ALIAS != '' && env.SAAD_ANDROID_KEY_PASSWORD != '' }}
+        run: gradle -p android :app:assembleRelease
+      - name: Upload signed release APK
+        if: ${{ env.SAAD_ANDROID_KEYSTORE_BASE64 != '' && env.SAAD_ANDROID_KEYSTORE_PASSWORD != '' && env.SAAD_ANDROID_KEY_ALIAS != '' && env.SAAD_ANDROID_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: saad-ai-signed-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

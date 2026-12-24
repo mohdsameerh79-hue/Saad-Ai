@@ -9,21 +9,8 @@ Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and 
 - Multi-turn chat context: the most recent seven messages are sent for each AI reply.
 - Conversation history stored locally in the current browser (last 50 messages), with a clear-chat control.
 - Offline app-shell caching and a small rule-based offline fallback.
-- Cloudflare Pages Function at `functions/api/chat.js` for server-side AI requests.
-- Cloudflare Workers AI binding; model can be overridden with `SAAD_AI_MODEL`.
-- Automated backend tests using Node's built-in test runner.
-
-## Deploy with Cloudflare Pages
-
-1. Import this GitHub repository into Cloudflare Pages.
-2. Set the production branch to `main` after the pull request is reviewed and merged.
-3. Keep the build command empty and set the output directory to `/` (the repository root).
-4. Ensure the Pages project uses the included `wrangler.toml` AI binding and enable Workers AI for the project.
-5. Deploy. The chat endpoint is served at `/api/chat`.
-
-The default model is `@cf/zai-org/glm-4.7-flash`, a multilingual dialogue model. Cloudflare lists it among models available on the Workers Free plan. The free allocation is limited (currently 10,000 Neurons per day); usage beyond the free allocation may require a paid plan. Model access, limits and pricing can change. See the [model details](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/) and [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
-
-You can set the `SAAD_AI_MODEL` environment variable to another model supported by your Cloudflare account.
+- Cloudflare Worker chat API with Workers AI model `@cf/openai/gpt-oss-20b`.
+- Automated backend tests and Android debug APK builds.
 
 ## Run tests
 
@@ -34,16 +21,6 @@ npm test
 node --check app.js
 ```
 
-## Run the UI locally
-
-Serve the project over localhost or HTTPS:
-
-```bash
-python -m http.server 8000
-```
-
-The static Python server does not execute the Pages Function, so AI chat will show a server-unavailable message locally. Use Cloudflare Pages local development tooling to test the function and AI binding.
-
 ## Security and privacy
 
 - Provider credentials are not stored in browser JavaScript or committed to this repository.
@@ -53,37 +30,40 @@ The static Python server does not execute the Pages Function, so AI chat will sh
 - Voice replies are off by default and can be enabled by the user.
 - Do not add analytics or message logging without a clear user notice and privacy controls.
 
+## Saad AI 1.2
+
+This version adds the branded Android launcher icon, remote theme/welcome settings, an in-app settings panel, and a persistent Cloudflare KV store for public UI settings. Android chat history remains on-device.
+
+### Cloudflare Worker configuration
+
+The Worker uses these bindings and secrets:
+
+- AI binding: `AI`
+- KV namespace binding: `SAAD_SETTINGS` (namespace title: `saad-ai-public-settings`)
+- Secret: `SAAD_ADMIN_TOKEN` (never commit its value)
+
+The KV namespace ID is configured in `cloudflare/wrangler.toml`. Before using **Save remotely** in the app, add `SAAD_ADMIN_TOKEN` in Cloudflare Dashboard → Workers & Pages → `saad-ai-api` → Settings → Variables and Secrets. Enter that same private value in the app's Admin Settings panel. The public settings GET endpoint does not expose the secret.
+
+### Update behavior
+
+Theme, accent colour, welcome title/message, and assistant display name can be changed without rebuilding the APK after the Worker secret and KV binding are configured. Structural UI changes and native Android features still require a new APK.
+
+### Permanent Android update signing (one-time setup)
+
+The debug APK is useful for testing, but hosted CI runners may use different debug signing keys. Android can reject an update signed by a different key. To enable install-over-existing-app updates, create and keep one private Android release keystore, then add these four **GitHub Actions repository secrets** under Settings → Secrets and variables → Actions:
+
+1. `SAAD_ANDROID_KEYSTORE_BASE64` — base64 text of the `.jks` keystore file.
+2. `SAAD_ANDROID_KEYSTORE_PASSWORD` — keystore password.
+3. `SAAD_ANDROID_KEY_ALIAS` — key alias.
+4. `SAAD_ANDROID_KEY_PASSWORD` — key password.
+
+Create the keystore on a trusted computer with Android Studio's signing wizard or Java `keytool`. Encode the file as base64 (Linux/macOS: `base64 -w 0 saad-ai-release.jks`; on macOS use `base64 saad-ai-release.jks | tr -d '\\n'`). Keep the original keystore and passwords in a secure offline backup. **Never commit the keystore, passwords, or base64 text to the repository, and never lose or replace the key**: every future update must use the same signing identity.
+
+Once all four secrets exist, the Android workflow automatically creates an additional `saad-ai-signed-release-apk` artifact. Until then, the workflow continues to produce the debug APK only. This setup cannot retroactively change the signature on an already-installed debug APK; the first installation of the persistently signed release may still require uninstalling the debug build once.
+
 ## Current limitations
 
 - Offline mode is a small rule-based fallback, not an offline language model.
 - Speech recognition depends on browser support, selected language packs and microphone permission; Urdu recognition support varies by browser.
 - Voice output depends on voices installed on the device; Urdu voice availability varies.
-- Power-button activation requires a native Android app and explicit OS permissions; a normal web app cannot reliably capture it.
-- The Cloudflare Pages project and Workers AI binding must be deployed and enabled before live AI chat works.
-- The app has not yet been runtime-tested on target Android devices.
-
-## Next milestones
-
-1. Deploy and test the AI endpoint.
-2. Improve Urdu speech recognition and voice selection.
-3. Build an Android wrapper and a permission-based voice activation flow.
-4. Expand automated tests and accessibility checks.
-
-
-## Saad AI 1.2 upgrade
-
-This upgrade adds the branded Android launcher icon, remote theme/welcome settings, an in-app settings panel, and a persistent Cloudflare KV store for public UI settings. Android chat history remains on-device.
-
-### Cloudflare Worker configuration
-
-The Worker uses the following bindings:
-
-- AI binding: `AI`
-- KV namespace binding: `SAAD_SETTINGS` (namespace title: `saad-ai-public-settings`)
-- Secret: `SAAD_ADMIN_TOKEN` (set this as a Worker secret; never commit its value)
-
-The KV namespace ID is configured in `cloudflare/wrangler.toml`. Before using **Save remotely** in the app, add the Worker secret `SAAD_ADMIN_TOKEN` in Cloudflare Dashboard → Workers & Pages → saad-ai-api → Settings → Variables and Secrets. Use a long, unique secret and keep it private. Enter that same value in the app's Admin Settings panel. The public settings GET endpoint does not expose the secret.
-
-### Update behavior
-
-Theme, accent colour, welcome title/message, and assistant display name are fetched from the Worker and can be changed without rebuilding the APK once the Worker bindings and secret are configured. Structural UI changes and native Android features still require a new APK. The PWA service worker refreshes its cached shell when a new web build is deployed.
+- Power-button activation requires native Android integration and explicit OS permissions; it is not included in this release.
