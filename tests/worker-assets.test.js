@@ -10,7 +10,7 @@ test("Worker embedded HTML does not contain literal escaped newline artifacts", 
 });
 
 test("Worker serves the same HTML entry point as the PWA", () => {
-  const match = worker.match(/const ASSETS=\\{\\s*"\\/":("(?:\\\\.|[^"\\\\])*")/s);
+  const match = worker.match(/const ASSETS=\{\s*"\/":("(?:\\.|[^"\\])*")/s);
   assert.ok(match, "Worker root HTML asset should exist");
   assert.equal(JSON.parse(match[1]), webIndex);
 });
