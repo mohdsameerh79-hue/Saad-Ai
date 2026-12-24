@@ -3,9 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="application-name" content="Saad AI">
   <meta name="theme-color" content="#081712">
   <meta name="description" content="Saad AI — your Hindi, Urdu and Hinglish assistant">
-  <link rel="manifest" href="./manifest.webmanifest">\n  <link rel="icon" href="./logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./logo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <title>Saad AI</title>
 </head>
@@ -32,7 +34,8 @@
     <section id="chat" class="chat" aria-live="polite" aria-label="Chat messages">
       <article class="message assistant"><div class="message-head"><span class="avatar">S</span><span class="sender">Saad AI</span><span class="message-time">NOW</span></div><p>Kaise madad karun?</p></article>
     </section>
-    <section id="settingsPanel" class="settings-panel" hidden aria-label="Admin settings"><div class="settings-heading"><strong>Saad AI Settings</strong><button id="settingsClose" class="clear-button" type="button">Close</button></div><p class="settings-note">Theme aur welcome text remotely update karein. Admin token zaroori hai.</p><label>Admin token<input id="adminToken" type="password" autocomplete="off" placeholder="Cloudflare admin token"></label><label>Theme<select id="adminTheme"><option value="emerald">Emerald Green</option><option value="midnight">Midnight</option><option value="light">Light</option></select></label><label>Accent colour<input id="adminAccent" type="color" value="#8ce0b2"></label><label>Welcome title<input id="adminWelcomeTitle" maxlength="60" value="Assalamualaikum"></label><label>Welcome message<textarea id="adminWelcomeText" maxlength="180" rows="2">Main Saad AI hoon. Hindi, Urdu ya Hinglish mein baat karein.</textarea></label><label>Assistant name<input id="adminAssistantName" maxlength="30" value="Saad AI"></label><div class="settings-actions"><button id="settingsLoad" class="clear-button" type="button">Load settings</button><button id="settingsSave" class="send" type="button">Save remotely</button></div><p id="settingsStatus" class="settings-note" role="status"></p></section>\n    <form id="composer" class="composer">
+    <section id="settingsPanel" class="settings-panel" hidden aria-label="Admin settings"><div class="settings-heading"><strong>Saad AI Settings</strong><button id="settingsClose" class="clear-button" type="button">Close</button></div><p class="settings-note">Theme aur welcome text remotely update karein. Admin token zaroori hai.</p><label>Admin token<input id="adminToken" type="password" autocomplete="off" placeholder="Cloudflare admin token"></label><label>Theme<select id="adminTheme"><option value="emerald">Emerald Green</option><option value="midnight">Midnight</option><option value="light">Light</option></select></label><label>Accent colour<input id="adminAccent" type="color" value="#8ce0b2"></label><label>Welcome title<input id="adminWelcomeTitle" maxlength="60" value="Assalamualaikum"></label><label>Welcome message<textarea id="adminWelcomeText" maxlength="180" rows="2">Main Saad AI hoon. Hindi, Urdu ya Hinglish mein baat karein.</textarea></label><label>Assistant name<input id="adminAssistantName" maxlength="30" value="Saad AI"></label><div class="settings-actions"><button id="settingsLoad" class="clear-button" type="button">Load settings</button><button id="settingsSave" class="send" type="button">Save remotely</button></div><p id="settingsStatus" class="settings-note" role="status"></p></section>
+    <form id="composer" class="composer">
       <label class="sr-only" for="prompt">Apna message likhein</label>
       <div class="composer-field"><span class="compose-spark">✧</span><textarea id="prompt" rows="1" maxlength="4000" placeholder="Yahan apna message likhein..." required></textarea></div>
       <div class="composer-tools">
