@@ -1,0 +1,39 @@
+name: Android build
+on:
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+  push:
+    branches: ["main", "feature/saad-ai-android"]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  debug-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0"
+      - name: Smoke test deployed Saad AI Worker
+        run: |
+          curl --fail --silent --show-error https://saad-ai-api.saad-ai-assistant-2026.workers.dev/health | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{if(JSON.parse(s).status!=="ok")process.exit(1);});'
+          curl --fail --silent --show-error --retry 2 --retry-delay 3 -X POST https://saad-ai-api.saad-ai-assistant-2026.workers.dev/api/chat -H "Content-Type: application/json" --data '{"message":"Assalamualaikum"}' | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);if(typeof j.reply!=="string"||!j.reply.trim())process.exit(1);});'
+      - name: Install Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        run: gradle -p android :app:assembleDebug
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: saad-ai-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
