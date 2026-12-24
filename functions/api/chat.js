@@ -1,0 +1,94 @@
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_BODY_LENGTH = 32000;
+const MAX_CONTEXT_MESSAGES = 7;
+const DEFAULT_MODEL = "@cf/zai-org/glm-4.7-flash";
+
+const SYSTEM_PROMPT = [
+  "You are Saad AI, a helpful assistant.",
+  "Reply naturally in the language the user uses: Hindi, Urdu, or Hinglish.",
+  "For Muslim greetings, respond with Assalamualaikum or Wa alaikum assalam as appropriate; do not default to Namaste.",
+  "Be concise, accurate, respectful, and practical.",
+  "Never claim to have performed an action unless a connected tool actually confirmed it.",
+  "If uncertain, say so clearly."
+].join(" ");
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff"
+    }
+  });
+}
+
+export async function onRequestPost({ request, env }) {
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_BODY_LENGTH) {
+    return json({ error: "Request body is too large." }, 413);
+  }
+
+  let rawBody;
+  try {
+    rawBody = await request.text();
+  } catch {
+    return json({ error: "Could not read request body." }, 400);
+  }
+  if (rawBody.length > MAX_BODY_LENGTH) {
+    return json({ error: "Request body is too large." }, 413);
+  }
+
+  let body;
+  try {
+    body = JSON.parse(rawBody);
+  } catch {
+    return json({ error: "Request body must be valid JSON." }, 400);
+  }
+
+  if (!body || typeof body.message !== "string") {
+    return json({ error: "A message string is required." }, 400);
+  }
+
+  const message = body.message.trim();
+  if (!message) return json({ error: "Message cannot be empty." }, 400);
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return json({ error: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer.` }, 413);
+  }
+
+  let conversation = [{ role: "user", content: message }];
+  if (body.messages !== undefined) {
+    if (!Array.isArray(body.messages) || body.messages.length > MAX_CONTEXT_MESSAGES) {
+      return json({ error: "Conversation context is invalid or too long." }, 400);
+    }
+    conversation = [];
+    for (const item of body.messages) {
+      if (!item || !["user", "assistant"].includes(item.role) ||
+          typeof item.content !== "string" || !item.content.trim() ||
+          item.content.length > MAX_MESSAGE_LENGTH) {
+        return json({ error: "Conversation contains an invalid message." }, 400);
+      }
+      conversation.push({ role: item.role, content: item.content.trim() });
+    }
+    const last = conversation[conversation.length - 1];
+    if (!last || last.role !== "user" || last.content !== message) {
+      return json({ error: "Conversation must end with the current user message." }, 400);
+    }
+  }
+
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return json({ error: "AI service is not configured. Enable the Cloudflare AI binding." }, 503);
+  }
+
+  try {
+    const result = await env.AI.run(env.SAAD_AI_MODEL || DEFAULT_MODEL, {
+      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...conversation],
+      max_tokens: 700
+    });
+    const reply = typeof result?.response === "string" ? result.response.trim() : "";
+    if (!reply) return json({ error: "The AI provider returned an empty response." }, 502);
+    return json({ reply });
+  } catch {
+    return json({ error: "The AI service is temporarily unavailable. Please try again." }, 502);
+  }
+}
