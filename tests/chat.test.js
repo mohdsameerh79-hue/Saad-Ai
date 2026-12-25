@@ -211,3 +211,28 @@ test("Pages chat rejects malformed image data before calling the model", async (
   }), async () => assert.fail("AI must not be called")));
   assert.equal(response.status, 400);
 });
+
+test("Pages chat extracts PDF text and gives it to the language model", async () => {
+  let received = [];
+  const ctx = context(JSON.stringify({
+    message: "Summarize this PDF",
+    messages: [{ role: "user", content: "Summarize this PDF" }],
+    pdf: "data:application/pdf;base64,JVBERi0x"
+  }), async (_model, input) => { received = input.messages; return { response: "The PDF says the project is on track." }; });
+  ctx.env.AI.toMarkdown = async ({ name, blob }) => {
+    assert.equal(name, "attached-document.pdf");
+    assert.equal(blob.type, "application/pdf");
+    return { format: "markdown", data: "# Project report\\nThe project is on track." };
+  };
+  const response = await onRequestPost(ctx);
+  assert.equal(response.status, 200);
+  assert.match(received.at(-1).content, /The project is on track/);
+  assert.deepEqual(await response.json(), { reply: "The PDF says the project is on track." });
+});
+
+test("Pages chat rejects malformed PDF data before conversion", async () => {
+  const ctx = context(JSON.stringify({ message: "Read this PDF", pdf: "data:text/plain;base64,AAAA" }));
+  ctx.env.AI.toMarkdown = async () => assert.fail("PDF conversion must not be called");
+  const response = await onRequestPost(ctx);
+  assert.equal(response.status, 400);
+});
