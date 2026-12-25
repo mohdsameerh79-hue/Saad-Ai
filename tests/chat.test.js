@@ -161,3 +161,28 @@ test("ignores unsupported profile values instead of passing them to the model", 
   assert.doesNotMatch(receivedMessages[0].content, /use=admin/);
   assert.doesNotMatch(receivedMessages[0].content, /response style=root/);
 });
+
+test("Pages chat routes image questions to the vision model", async () => {
+  let usedModel = "";
+  let input;
+  const response = await onRequestPost(context(JSON.stringify({
+    message: "What is in this picture?",
+    messages: [{ role: "user", content: "What is in this picture?" }],
+    image: "data:image/jpeg;base64,AAAA",
+    userProfile: { language: "en", style: "simple" }
+  }), async (model, payload) => { usedModel = model; input = payload; return { answer: "A red car." }; }));
+  assert.equal(response.status, 200);
+  assert.equal(usedModel, "@cf/moondream/moondream3.1-9B-A2B");
+  assert.equal(input.task, "query");
+  assert.equal(input.image, "data:image/jpeg;base64,AAAA");
+  assert.match(input.question, /English/);
+  assert.deepEqual(await response.json(), { reply: "A red car." });
+});
+
+test("Pages chat rejects malformed image data before calling the model", async () => {
+  const response = await onRequestPost(context(JSON.stringify({
+    message: "Describe this",
+    image: "data:text/html;base64,AAAA"
+  }), async () => assert.fail("AI must not be called")));
+  assert.equal(response.status, 400);
+});
