@@ -3,7 +3,7 @@ on:
   pull_request:
     paths: ["android/**", ".github/workflows/android.yml"]
   push:
-    branches: ["main", "feature/saad-ai-android", "feature/saad-ai-stable-signing", "feature/firebase-config-secret"]
+    branches: ["main", "feature/saad-ai-android", "feature/saad-ai-stable-signing", "feature/firebase-config-secret", "feature/firebase-auth-sdk-foundation"]
     paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions:
