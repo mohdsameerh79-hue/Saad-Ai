@@ -59,7 +59,7 @@ jobs:
       - name: Verify signature, package, version, and create update manifest
         run: |
           set -euo pipefail
-          APK="$(find . -type f -path "*/outputs/apk/release/*.apk" -print -quit)"
+          APK="$(find . -type f -path "*/outputs/apk/release/*.apk" ! -name "*-unsigned.apk" -print -quit)"
           test -n "$APK"
           echo "Verified release APK path: $APK"
           test "$(stat -c%s "$APK")" -ge 52428800
