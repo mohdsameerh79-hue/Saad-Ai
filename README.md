@@ -10,6 +10,7 @@ Saad AI is a mobile-first, installable assistant for Hindi, Urdu, Hinglish and E
 - **Image questions:** Attach JPG, PNG or WebP images. The browser compresses images before sending them to the image-capable Workers AI model `@cf/moondream/moondream3.1-9B-A2B`.
 - **PDF questions:** Attach a PDF (up to 3 MB in the interface). The Worker uses the AI binding's `toMarkdown` conversion capability to extract document text, then sends a bounded text excerpt with the question to the text model.
 - **Voice:** Browser speech recognition and optional spoken replies, with language selection. Android provides native voice integration where available.
+- **Rich assistant replies:** Safe Markdown formatting for headings, lists, tables, quotes, links and code blocks, with response and code-copy controls.
 - **Mobile-friendly composer:** Enter sends; Shift+Enter inserts a new line; the composer expands as text is entered.
 - **Installable app shell:** PWA caching, plus an Android WebView wrapper with file-picker support.
 - **Offline behavior:** The app shell can load offline and provides a small rule-based fallback. AI chat, image analysis and PDF analysis require an internet connection.
