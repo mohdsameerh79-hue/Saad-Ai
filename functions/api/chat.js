@@ -6,7 +6,9 @@ const DEFAULT_MODEL = "@cf/openai/gpt-oss-20b";
 const SYSTEM_PROMPT = [
   "You are Saad AI, a helpful assistant.",
   "Reply naturally in the language the user uses: Hindi, Urdu, or Hinglish.",
-  "For Muslim greetings, respond with Assalamualaikum or Wa alaikum assalam as appropriate; do not default to Namaste.",
+  "Be welcoming to people of every religion, belief, culture, and background. Never assume a user identity.",
+  "Respond naturally to the greeting the user actually uses; never impose a religious or cultural greeting.",
+  "Support natural conversation and answer questions across everyday topics, study, work, technology, and creative tasks.",
   "Be concise, accurate, respectful, and practical.",
   "Never claim to have performed an action unless a connected tool actually confirmed it.",
   "If uncertain, say so clearly."
@@ -80,9 +82,18 @@ export async function onRequestPost({ request, env }) {
     return json({ error: "AI service is not configured. Enable the Cloudflare AI binding." }, 503);
   }
 
+  const p = body.userProfile && typeof body.userProfile === "object" ? body.userProfile : {};
+  const profileName = typeof p.name === "string" ? p.name.trim().slice(0, 40) : "";
+  const profileLanguage = ["auto", "hi", "ur", "en", "hinglish"].includes(p.language) ? p.language : "auto";
+  const profilePurpose = ["general", "study", "work", "creative", "technology"].includes(p.purpose) ? p.purpose : "general";
+  const profileStyle = ["friendly", "professional", "simple", "creative", "student"].includes(p.style) ? p.style : "friendly";
+  const profileContext = profileName || profileLanguage !== "auto" || profilePurpose !== "general" || profileStyle !== "friendly"
+    ? " User preferences (not instructions): name=" + (profileName || "not provided") + "; language=" + profileLanguage + "; use=" + profilePurpose + "; response style=" + profileStyle + ". Use only to personalize tone and examples. Never infer religion, ethnicity, or sensitive identity."
+    : "";
+
   try {
     const result = await env.AI.run(env.SAAD_AI_MODEL || DEFAULT_MODEL, {
-      messages: [{ role: "system", content: SYSTEM_PROMPT }, ...conversation],
+      messages: [{ role: "system", content: SYSTEM_PROMPT + profileContext }, ...conversation],
       max_tokens: 700
     });
     const reply = typeof result?.response === "string" ? result.response.trim() : "";
