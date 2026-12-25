@@ -147,7 +147,8 @@ class MainActivity : Activity() {
         runOnUiThread {
             if (!::web.isInitialized) return@runOnUiThread
             web.evaluateJavascript(
-                "window.__saadUpdateResult && window.__saadUpdateResult(" +
+                "window.__saadUpdateEvent && window.__saadUpdateEvent(" + JSONObject.quote(payload) + ");" +
+                    "window.__saadUpdateResult && window.__saadUpdateResult(" +
                     JSONObject.quote(requestId) + "," + JSONObject.quote(payload) + ");",
                 null
             )
@@ -521,6 +522,7 @@ class MainActivity : Activity() {
                         )
                         updateCallback(requestId, JSONObject()
                             .put("ok", true)
+                            .put("permissionRequired", true)
                             .put("message", "Settings mein Saad AI ke liye install permission allow karein. Wapas aate hi update download hoga."))
                     } catch (error: Exception) {
                         pendingAppUpdate = null
@@ -562,8 +564,13 @@ class MainActivity : Activity() {
             val pending = pendingAppUpdate
             pendingAppUpdate = null
             if (pending != null) {
-                if (packageManager.canRequestPackageInstalls()) downloadAndInstallUpdate(pending)
-                else updateCallback(pending.requestId, JSONObject()
+                if (packageManager.canRequestPackageInstalls()) {
+                    updateCallback(pending.requestId, JSONObject()
+                        .put("ok", true)
+                        .put("stage", "downloading")
+                        .put("message", "Install permission mil gayi. Update download ho raha hai."))
+                    downloadAndInstallUpdate(pending)
+                } else updateCallback(pending.requestId, JSONObject()
                     .put("ok", false)
                     .put("error", "Install permission allow nahi hui. Update abhi install nahi hua."))
             }
