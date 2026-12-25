@@ -122,3 +122,42 @@ test("rejects empty model responses", async () => {
   ));
   assert.equal(response.status, 502);
 });
+
+test("personalizes responses from validated user profile preferences", async () => {
+  let receivedMessages = [];
+  const response = await onRequestPost(context(
+    JSON.stringify({
+      message: "Explain photosynthesis",
+      userProfile: { name: "Alex", language: "en", purpose: "study", style: "student" }
+    }),
+    async (_model, input) => {
+      receivedMessages = input.messages;
+      return { response: "Photosynthesis is how plants make food." };
+    }
+  ));
+  assert.equal(response.status, 200);
+  assert.match(receivedMessages[0].content, /every religion, belief, culture, and background/);
+  assert.match(receivedMessages[0].content, /name=Alex/);
+  assert.match(receivedMessages[0].content, /language=en/);
+  assert.match(receivedMessages[0].content, /use=study/);
+  assert.match(receivedMessages[0].content, /response style=student/);
+  assert.match(receivedMessages[0].content, /Never infer religion, ethnicity, or sensitive identity/);
+});
+
+test("ignores unsupported profile values instead of passing them to the model", async () => {
+  let receivedMessages = [];
+  const response = await onRequestPost(context(
+    JSON.stringify({
+      message: "Hello",
+      userProfile: { name: "x".repeat(100), language: "unknown", purpose: "admin", style: "root" }
+    }),
+    async (_model, input) => {
+      receivedMessages = input.messages;
+      return { response: "Hello!" };
+    }
+  ));
+  assert.equal(response.status, 200);
+  assert.doesNotMatch(receivedMessages[0].content, /language=unknown/);
+  assert.doesNotMatch(receivedMessages[0].content, /use=admin/);
+  assert.doesNotMatch(receivedMessages[0].content, /response style=root/);
+});
