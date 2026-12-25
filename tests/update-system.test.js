@@ -1,0 +1,56 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
+const [html, js, kotlin, receiver, manifest, gradle, releaseWorkflow] = await Promise.all([
+  read("index.html"),
+  read("app.js"),
+  read("android/app/src/main/java/com/saadai/app/MainActivity.kt"),
+  read("android/app/src/main/java/com/saadai/app/SaadInstallReceiver.kt"),
+  read("android/app/src/main/AndroidManifest.xml"),
+  read("android/app/build.gradle.kts"),
+  read(".github/workflows/release-android.yml")
+]);
+
+test("Settings screen exposes manual update check and install controls", () => {
+  assert.match(html, /id="appUpdateStatus"/);
+  assert.match(html, /id="checkAppUpdate"/);
+  assert.match(html, /id="installAppUpdate"/);
+  assert.match(js, /checkForAppUpdate/);
+  assert.match(js, /installUpdate/);
+});
+
+test("Native updater only checks official Saad AI releases and verifies APK SHA-256", () => {
+  assert.match(kotlin, /api\.github\.com\/repos\/mohdsameerh79-hue\/Saad-Ai\/releases\/latest/);
+  assert.match(kotlin, /releases\/download\//);
+  assert.match(kotlin, /MessageDigest\.getInstance\("SHA-256"\)/);
+  assert.match(kotlin, /actualSha\.equals\(update\.sha256, ignoreCase = true\)/);
+  assert.match(kotlin, /archive\.packageName == packageName/);
+  assert.match(kotlin, /archiveVersion > BuildConfig\.VERSION_CODE/);
+});
+
+test("Android installer keeps system confirmation and requests permission only for user-approved update", () => {
+  assert.match(manifest, /android\.permission\.REQUEST_INSTALL_PACKAGES/);
+  assert.match(manifest, /SaadInstallReceiver/);
+  assert.match(kotlin, /Settings\.ACTION_MANAGE_UNKNOWN_APP_SOURCES/);
+  assert.match(kotlin, /PackageInstaller\.SessionParams\.MODE_FULL_INSTALL/);
+  assert.match(receiver, /PackageInstaller\.STATUS_PENDING_USER_ACTION/);
+  assert.match(receiver, /PackageInstaller\.STATUS_SUCCESS/);
+});
+
+test("Official release workflow publishes a direct APK plus update manifest from version tags only", () => {
+  assert.match(releaseWorkflow, /tags:\s*\n\s+- "v\*"/);
+  assert.doesNotMatch(releaseWorkflow, /pull_request:/);
+  assert.match(releaseWorkflow, /gh release create/);
+  assert.match(releaseWorkflow, /Saad-AI-\$SAAD_RELEASE_VERSION\.apk/);
+  assert.match(releaseWorkflow, /update\.json/);
+  assert.match(releaseWorkflow, /apkSha256/);
+  assert.match(releaseWorkflow, /99F2FCC533A49E728F3DABFB201ED936D9D6E7ACEDD0FA4B7B13D6C35F6BF04F/);
+});
+
+test("Updater release advances app identity without changing its package name", () => {
+  assert.match(gradle, /applicationId = "com\.saadai\.app"/);
+  assert.match(gradle, /versionCode = 7/);
+  assert.match(gradle, /versionName = "1\.4\.0"/);
+});

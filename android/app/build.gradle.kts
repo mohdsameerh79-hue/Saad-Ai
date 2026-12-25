@@ -15,8 +15,8 @@ android {
         applicationId = "com.saadai.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.3.2"
+        versionCode = 7
+        versionName = "1.4.0"
         buildConfigField("String", "API_BASE_URL", "\"$apiBase\"")
     }
     if (hasReleaseSigning) {
@@ -34,6 +34,9 @@ android {
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
+    androidResources {
+        noCompress += listOf("fst", "mdl", "mat", "int", "conf", "txt", "uuid", "arpa")
+    }
     buildFeatures { buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
@@ -45,6 +48,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.75")
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("androidx.credentials:credentials:1.5.0")

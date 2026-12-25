@@ -2,11 +2,19 @@ package com.saadai.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
+import android.content.pm.PackageInstaller
 import android.os.Bundle
+import android.net.Uri
+import android.provider.Settings
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.security.MessageDigest
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -28,6 +36,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer as VoskRecognizer
+import org.vosk.android.RecognitionListener as VoskRecognitionListener
+import org.vosk.android.SpeechService as VoskSpeechService
+import org.vosk.android.StorageService
+import android.widget.Toast
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -41,6 +55,13 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var pendingLanguage = "hi-IN"
     private var imageFileCallback: ValueCallback<Array<android.net.Uri>>? = null
+    private data class PendingAppUpdate(val url: String, val sha256: String, val requestId: String)
+    private var pendingAppUpdate: PendingAppUpdate? = null
+    private val updatePermissionRequestCode = 704
+    private var hindiModel: Model? = null
+    private var hindiModelLoading = false
+    private var pendingHindiListen = false
+    private var hindiSpeechService: VoskSpeechService? = null
 
     private var pageLoaded = false
     private var pendingStartVoice = false
@@ -125,6 +146,132 @@ class MainActivity : Activity() {
                 "window.SaadNative && window.SaadNative.startListening('hi-IN')",
                 null
             )
+        }
+    }
+
+
+    private fun updateCallback(requestId: String, result: JSONObject) {
+        if (!requestId.matches(Regex("[A-Za-z0-9_-]{1,100}"))) return
+        val payload = result.toString()
+        runOnUiThread {
+            if (!::web.isInitialized) return@runOnUiThread
+            web.evaluateJavascript(
+                "window.__saadUpdateEvent && window.__saadUpdateEvent(" + JSONObject.quote(payload) + ");" +
+                    "window.__saadUpdateResult && window.__saadUpdateResult(" +
+                    JSONObject.quote(requestId) + "," + JSONObject.quote(payload) + ");",
+                null
+            )
+        }
+    }
+
+    private fun fetchUpdateJson(url: String): JSONObject {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = true
+        connection.connectTimeout = 15000
+        connection.readTimeout = 20000
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "SaadAI-Android-Updater")
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Update server response: HTTP $code")
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun downloadAndInstallUpdate(update: PendingAppUpdate) {
+        io.execute {
+            var sessionId = -1
+            try {
+                val apkUri = Uri.parse(update.url)
+                require(apkUri.scheme == "https" && apkUri.host == "github.com" &&
+                    apkUri.path.orEmpty().startsWith("/mohdsameerh79-hue/Saad-Ai/releases/download/")) {
+                    "Update link official Saad AI GitHub release ka nahi hai."
+                }
+                require(update.sha256.matches(Regex("(?i)[a-f0-9]{64}"))) { "Update checksum invalid hai." }
+
+                val connection = URL(update.url).openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = true
+                connection.connectTimeout = 20000
+                connection.readTimeout = 60000
+                connection.setRequestProperty("User-Agent", "SaadAI-Android-Updater")
+                try {
+                    val code = connection.responseCode
+                    require(code in 200..299) { "APK download fail hua (HTTP $code)." }
+                    val finalHost = connection.url.host.lowercase(Locale.US)
+                    require(finalHost in setOf("github.com", "release-assets.githubusercontent.com",
+                        "objects.githubusercontent.com", "github-releases.githubusercontent.com")) {
+                        "APK download unexpected server se aaya."
+                    }
+                    val maxApkBytes = 120L * 1024L * 1024L
+                    val declaredSize = connection.contentLengthLong
+                    require(declaredSize == -1L || declaredSize in 1..maxApkBytes) { "APK file size valid nahi hai." }
+                    val apkFile = File(cacheDir, "saad-ai-update.apk")
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var total = 0L
+                    connection.inputStream.use { input ->
+                        FileOutputStream(apkFile).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                total += read
+                                require(total <= maxApkBytes) { "APK file size limit se badi hai." }
+                                digest.update(buffer, 0, read)
+                                output.write(buffer, 0, read)
+                            }
+                        }
+                    }
+                    require(total > 0L && (declaredSize == -1L || total == declaredSize)) { "APK download incomplete hai." }
+                    val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                    require(actualSha.equals(update.sha256, ignoreCase = true)) { "APK checksum match nahi hua; install roka gaya." }
+
+                    val archive = packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                        ?: throw IllegalStateException("Downloaded APK valid nahi hai.")
+                    require(archive.packageName == packageName) { "Yeh Saad AI ka official update package nahi hai." }
+                    val archiveVersion = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        archive.longVersionCode
+                    } else {
+                        @Suppress("DEPRECATION")
+                        archive.versionCode.toLong()
+                    }
+                    require(archiveVersion > BuildConfig.VERSION_CODE.toLong()) { "Yeh version current app se naya nahi hai." }
+
+                    val installer = packageManager.packageInstaller
+                    val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                    params.setAppPackageName(packageName)
+                    params.setSize(apkFile.length())
+                    sessionId = installer.createSession(params)
+                    installer.openSession(sessionId).use { session ->
+                        FileInputStream(apkFile).use { input ->
+                            session.openWrite("base.apk", 0, apkFile.length()).use { output ->
+                                input.copyTo(output)
+                                session.fsync(output)
+                            }
+                        }
+                        val callbackIntent = Intent(this, SaadInstallReceiver::class.java)
+                            .setAction(SaadInstallReceiver.ACTION_INSTALL_STATUS)
+                        val pending = PendingIntent.getBroadcast(
+                            this, sessionId, callbackIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                        )
+                        session.commit(pending.intentSender)
+                    }
+                    updateCallback(update.requestId, JSONObject()
+                        .put("ok", true)
+                        .put("message", "APK verify ho gaya. Android ka install confirmation khulne wala hai."))
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (error: Exception) {
+                if (sessionId >= 0) {
+                    try { packageManager.packageInstaller.abandonSession(sessionId) } catch (_: Exception) {}
+                }
+                updateCallback(update.requestId, JSONObject()
+                    .put("ok", false)
+                    .put("error", error.message ?: "Update install nahi ho saka."))
+            }
         }
     }
 
@@ -326,6 +473,82 @@ class MainActivity : Activity() {
             }
         }
 
+
+        @JavascriptInterface fun checkForUpdates(requestId: String) {
+            io.execute {
+                try {
+                    val release = fetchUpdateJson("https://api.github.com/repos/mohdsameerh79-hue/Saad-Ai/releases/latest")
+                    val assets = release.optJSONArray("assets") ?: throw IllegalStateException("Release assets nahi mile.")
+                    var apkUrl = ""
+                    var metadataUrl = ""
+                    for (index in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(index) ?: continue
+                        when (asset.optString("name")) {
+                            "update.json" -> metadataUrl = asset.optString("browser_download_url")
+                            else -> if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
+                                apkUrl = asset.optString("browser_download_url")
+                            }
+                        }
+                    }
+                    require(metadataUrl.isNotBlank() && apkUrl.isNotBlank()) {
+                        "Official signed APK release abhi publish nahi hui."
+                    }
+                    require(apkUrl.startsWith("https://github.com/mohdsameerh79-hue/Saad-Ai/releases/download/")) {
+                        "Release APK link verify nahi hua."
+                    }
+                    val metadata = fetchUpdateJson(metadataUrl)
+                    require(metadata.optString("packageName") == packageName) { "Update package Saad AI se match nahi karta." }
+                    val versionCode = metadata.optInt("versionCode", -1)
+                    val versionName = metadata.optString("versionName")
+                    val sha256 = metadata.optString("apkSha256")
+                    require(versionCode > 0 && versionName.isNotBlank() &&
+                        sha256.matches(Regex("(?i)[a-f0-9]{64}"))) { "Update metadata incomplete hai." }
+                    val available = versionCode > BuildConfig.VERSION_CODE
+                    updateCallback(requestId, JSONObject()
+                        .put("ok", true)
+                        .put("available", available)
+                        .put("currentVersion", BuildConfig.VERSION_NAME)
+                        .put("versionName", versionName)
+                        .put("versionCode", versionCode)
+                        .put("apkUrl", apkUrl)
+                        .put("sha256", sha256)
+                        .put("notes", metadata.optString("notes"))
+                        .put("message", if (available) "Naya update mil gaya." else "Saad AI latest version par hai."))
+                } catch (error: Exception) {
+                    val message = if (error.message.orEmpty().contains("HTTP 404")) {
+                        "Abhi koi official update release nahi hui."
+                    } else error.message ?: "Update check nahi ho saka."
+                    updateCallback(requestId, JSONObject().put("ok", false).put("error", message))
+                }
+            }
+        }
+
+        @JavascriptInterface fun installUpdate(apkUrl: String, sha256: String, requestId: String) {
+            val pending = PendingAppUpdate(apkUrl, sha256, requestId)
+            runOnUiThread {
+                if (!packageManager.canRequestPackageInstalls()) {
+                    pendingAppUpdate = pending
+                    try {
+                        startActivityForResult(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+                            updatePermissionRequestCode
+                        )
+                        updateCallback(requestId, JSONObject()
+                            .put("ok", true)
+                            .put("permissionRequired", true)
+                            .put("message", "Settings mein Saad AI ke liye install permission allow karein. Wapas aate hi update download hoga."))
+                    } catch (error: Exception) {
+                        pendingAppUpdate = null
+                        updateCallback(requestId, JSONObject()
+                            .put("ok", false)
+                            .put("error", error.message ?: "Install permission settings nahi khul sake."))
+                    }
+                } else {
+                    downloadAndInstallUpdate(pending)
+                }
+            }
+        }
+
         @JavascriptInterface fun sendChat(payload: String, callbackId: String) {
             io.execute {
                 val response = try {
@@ -350,6 +573,22 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Android API; retained for WebView file chooser compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == updatePermissionRequestCode) {
+            val pending = pendingAppUpdate
+            pendingAppUpdate = null
+            if (pending != null) {
+                if (packageManager.canRequestPackageInstalls()) {
+                    updateCallback(pending.requestId, JSONObject()
+                        .put("ok", true)
+                        .put("stage", "downloading")
+                        .put("message", "Install permission mil gayi. Update download ho raha hai."))
+                    downloadAndInstallUpdate(pending)
+                } else updateCallback(pending.requestId, JSONObject()
+                    .put("ok", false)
+                    .put("error", "Install permission allow nahi hui. Update abhi install nahi hua."))
+            }
+            return
+        }
         if (requestCode == 702) {
             imageFileCallback?.onReceiveValue(
                 WebChromeClient.FileChooserParams.parseResult(resultCode, data)
@@ -361,6 +600,111 @@ class MainActivity : Activity() {
     }
 
     private fun listen(language: String) {
+        if (language.lowercase(Locale.ROOT).startsWith("hi")) {
+            listenHindiOffline()
+        } else {
+            listenWithPlatformRecognizer(language)
+        }
+    }
+
+    private fun listenHindiOffline() {
+        val loadedModel = hindiModel
+        if (loadedModel != null) {
+            startHindiOfflineRecognition(loadedModel)
+            return
+        }
+        pendingHindiListen = true
+        if (hindiModelLoading) {
+            Toast.makeText(this, "Hindi offline voice taiyyar ho raha hai. Ek pal ruk kar boliye.", Toast.LENGTH_LONG).show()
+            return
+        }
+        hindiModelLoading = true
+        Toast.makeText(this, "Hindi offline voice pehli baar load ho rahi hai.", Toast.LENGTH_LONG).show()
+        StorageService.unpack(
+            this,
+            "vosk-model-small-hi-0.22",
+            "saad-ai-models",
+            { model ->
+                hindiModelLoading = false
+                if (isFinishing || isDestroyed) {
+                    pendingHindiListen = false
+                    model.close()
+                    return@unpack
+                }
+                hindiModel = model
+                val shouldListen = pendingHindiListen
+                pendingHindiListen = false
+                if (shouldListen) startHindiOfflineRecognition(model)
+            },
+            { error ->
+                hindiModelLoading = false
+                val shouldFallback = pendingHindiListen && !isFinishing && !isDestroyed
+                pendingHindiListen = false
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(this, "Offline Hindi voice load nahi hui. System voice try kar raha hoon.", Toast.LENGTH_LONG).show()
+                }
+                if (shouldFallback) listenWithPlatformRecognizer("hi-IN")
+            }
+        )
+    }
+
+    private fun startHindiOfflineRecognition(model: Model) {
+        try {
+            recognizer?.cancel()
+            recognizer?.destroy()
+            recognizer = null
+            val service = VoskSpeechService(VoskRecognizer(model, 16000.0f), 16000.0f)
+            hindiSpeechService = service
+            var completed = false
+            var latestText = ""
+
+            fun complete(text: String) {
+                if (completed) return
+                completed = true
+                val active = hindiSpeechService
+                hindiSpeechService = null
+                if (active != null) {
+                    try { active.stop() } catch (_: Exception) { }
+                    try { active.shutdown() } catch (_: Exception) { }
+                }
+                speechResult(text.trim())
+            }
+
+            val listener = object : VoskRecognitionListener {
+                override fun onPartialResult(hypothesis: String) {
+                    latestText = try { JSONObject(hypothesis).optString("partial").trim() } catch (_: Exception) { latestText }
+                }
+                override fun onResult(hypothesis: String) {
+                    val text = try { JSONObject(hypothesis).optString("text").trim() } catch (_: Exception) { "" }
+                    if (text.isNotBlank()) complete(text)
+                }
+                override fun onFinalResult(hypothesis: String) {
+                    val text = try { JSONObject(hypothesis).optString("text").trim() } catch (_: Exception) { "" }
+                    complete(text.ifBlank { latestText })
+                }
+                override fun onError(exception: Exception) {
+                    complete(latestText)
+                    Toast.makeText(this@MainActivity, "Offline voice recognition mein dikkat aayi.", Toast.LENGTH_SHORT).show()
+                }
+                override fun onTimeout() {
+                    complete(latestText)
+                }
+            }
+            if (!service.startListening(listener, 30000)) {
+                hindiSpeechService = null
+                service.shutdown()
+                speechResult("")
+                return
+            }
+            Toast.makeText(this, "Offline Hindi voice on hai. Ab boliye.", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            hindiSpeechService = null
+            Toast.makeText(this, "Offline Hindi voice start nahi ho saki. System voice try karein.", Toast.LENGTH_LONG).show()
+            listenWithPlatformRecognizer("hi-IN")
+        }
+    }
+
+    private fun listenWithPlatformRecognizer(language: String) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { speechResult(""); return }
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { sr ->
@@ -400,9 +744,16 @@ class MainActivity : Activity() {
         }
     }
     override fun onPause() {
+        pendingHindiListen = false
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
+        val activeHindiService = hindiSpeechService
+        hindiSpeechService = null
+        if (activeHindiService != null) {
+            try { activeHindiService.cancel() } catch (_: Exception) { }
+            try { activeHindiService.shutdown() } catch (_: Exception) { }
+        }
         tts?.stop()
         super.onPause()
     }
@@ -410,6 +761,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         imageFileCallback?.onReceiveValue(null)
         imageFileCallback = null
+        hindiModel?.close()
+        hindiModel = null
         recognizer?.destroy(); tts?.stop(); tts?.shutdown(); io.shutdownNow(); web.destroy()
         super.onDestroy()
     }

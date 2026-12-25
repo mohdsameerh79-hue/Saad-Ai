@@ -46,5 +46,5 @@ test("Worker embedded assets match the PWA source files", async () => {
 
 test("Worker embedded assets preserve the new Markdown renderer and cache version", () => {
   assert.match(readEmbeddedAsset("/app.js"), /function renderAssistantMarkdown/);
-  assert.match(readEmbeddedAsset("/sw.js"), /saad-ai-shell-v13/);
+  assert.match(readEmbeddedAsset("/sw.js"), /saad-ai-shell-v14/);
 });

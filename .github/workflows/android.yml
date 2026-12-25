@@ -35,6 +35,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Prepare bundled offline Hindi speech model
+        run: bash android/scripts/prepare-hindi-model.sh
       - name: Inject Firebase Android config (when configured)
         if: ${{ env.SAAD_FIREBASE_ANDROID_JSON != '' }}
         run: |
@@ -42,6 +44,8 @@ jobs:
           node -e 'const fs=require("fs");const j=JSON.parse(fs.readFileSync("android/app/google-services.json","utf8"));if(!j.project_info?.project_id||!j.client?.some(c=>c.client_info?.android_client_info?.package_name==="com.saadai.app"))process.exit(1);'
       - name: Build debug APK
         run: gradle -p android :app:assembleDebug
+      - name: Enforce minimum debug APK size (50 MiB)
+        run: test "$(stat -c%s android/app/build/outputs/apk/debug/app-debug.apk)" -ge 52428800
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -68,7 +72,8 @@ jobs:
           ACTUAL_SHA256="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print toupper($2); exit}')"
           test -n "$ACTUAL_SHA256"
           test "$EXPECTED_SHA256" = "$ACTUAL_SHA256"
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='6' versionName='1.3.2'"
+          test "$(stat -c%s "$APK")" -ge 52428800
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='7' versionName='1.4.0'"
       - name: Remove injected Firebase config
         if: ${{ always() }}
         run: rm -f android/app/google-services.json
