@@ -94,7 +94,6 @@ jobs:
           NODE
           printf 'SAAD_RELEASE_APK=%s\n' "$RELEASE_APK" >> "$GITHUB_ENV"
           printf 'SAAD_RELEASE_VERSION=%s\n' "$VERSION_NAME" >> "$GITHUB_ENV"
-          printf 'SAAD_RELEASE_TAG=%s\n' "$RELEASE_TAG" >> "$GITHUB_ENV"
       - name: Package private test build
         run: |
           mkdir -p dist
