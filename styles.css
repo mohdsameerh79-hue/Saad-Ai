@@ -28,3 +28,5 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#1
 
 /* Chat composer: grow naturally while keeping long drafts manageable. */
 #prompt{resize:none;max-height:130px;overflow-y:auto;}
+
+.welcome[hidden],.profile-panel[hidden]{display:none!important}.profile-panel{margin:0 0 18px;padding:17px;gap:12px}.profile-form{display:grid;gap:11px}.profile-form label{display:grid;gap:5px;color:var(--muted);font-size:12px}.profile-form input,.profile-form select{width:100%;min-height:42px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit}.profile-form .send{justify-content:center;min-height:42px}
