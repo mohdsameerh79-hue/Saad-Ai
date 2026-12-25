@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODEL_NAME="vosk-model-small-hi-0.22"
+MODEL_URL="https://alphacephei.com/vosk/models/${MODEL_NAME}.zip"
+ASSET_DIR="${ROOT_DIR}/app/src/main/assets/${MODEL_NAME}"
+TEMP_DIR="$(mktemp -d)"
+trap 'rm -rf "${TEMP_DIR}"' EXIT
+
+mkdir -p "${TEMP_DIR}/extracted"
+curl --fail --location --silent --show-error --retry 3 --proto '=https' --tlsv1.2 \
+  "${MODEL_URL}" --output "${TEMP_DIR}/${MODEL_NAME}.zip"
+ARCHIVE_BYTES="$(wc -c < "${TEMP_DIR}/${MODEL_NAME}.zip" | tr -d ' ')"
+test "${ARCHIVE_BYTES}" -ge 25000000
+test "${ARCHIVE_BYTES}" -le 70000000
+unzip -tq "${TEMP_DIR}/${MODEL_NAME}.zip"
+unzip -q "${TEMP_DIR}/${MODEL_NAME}.zip" -d "${TEMP_DIR}/extracted"
+
+SOURCE_DIR="${TEMP_DIR}/extracted/${MODEL_NAME}"
+test -d "${SOURCE_DIR}"
+test -f "${SOURCE_DIR}/conf/model.conf"
+test -d "${SOURCE_DIR}/am"
+test -d "${SOURCE_DIR}/graph"
+
+rm -rf "${ASSET_DIR}"
+mkdir -p "${ASSET_DIR}"
+cp -a "${SOURCE_DIR}/." "${ASSET_DIR}/"
+printf '%s\n' 'saad-ai-vosk-hi-0.22' > "${ASSET_DIR}/uuid"
+
+MODEL_BYTES="$(du -sb "${ASSET_DIR}" | awk '{print $1}')"
+test "${MODEL_BYTES}" -ge 35000000
+echo "Prepared official Vosk Hindi offline model: ${MODEL_BYTES} bytes of model assets."
