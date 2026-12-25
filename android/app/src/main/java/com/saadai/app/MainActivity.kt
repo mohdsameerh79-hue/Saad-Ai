@@ -32,6 +32,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.Executor
 
 class MainActivity : Activity() {
     private lateinit var web: WebView
@@ -276,7 +277,7 @@ class MainActivity : Activity() {
                     .addCredentialOption(option)
                     .build()
                 CredentialManager.create(this@MainActivity).getCredentialAsync(
-                    this@MainActivity, request, null, mainExecutor,
+                    this@MainActivity, request, null, Executor { command -> runOnUiThread(command) },
                     object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
                         override fun onResult(response: GetCredentialResponse) {
                             try {
