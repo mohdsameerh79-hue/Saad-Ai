@@ -135,7 +135,7 @@ class MainActivity : Activity() {
                     val base = BuildConfig.API_BASE_URL
                     require(base.startsWith("https://")) { "AI server URL is not configured in this build." }
                     val c = URL("$base/api/chat").openConnection() as HttpURLConnection
-                    c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 30000
+                    c.requestMethod = "POST"; c.connectTimeout = 15000; c.readTimeout = 90000
                     c.doOutput = true
                     c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     c.setRequestProperty("Accept", "application/json")

@@ -1,5 +1,5 @@
 const MAX_MESSAGE_LENGTH = 4000;
-const MAX_BODY_LENGTH = 1650000;
+const MAX_BODY_LENGTH = 4300000;
 const VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
 const MAX_CONTEXT_MESSAGES = 7;
 const DEFAULT_MODEL = "@cf/openai/gpt-oss-20b";
@@ -54,7 +54,11 @@ export async function onRequestPost({ request, env }) {
   }
 
   const message = body.message.trim();
-  const image=body.image;if(image!==undefined&&(typeof image!=="string"||image.length>1500000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)))return json({error:"Image format is invalid or the compressed image is too large."},400);
+  const image=body.image;
+  const pdf=body.pdf;
+  if(image!==undefined&&(typeof image!=="string"||image.length>1500000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)))return json({error:"Image format is invalid or the compressed image is too large."},400);
+  if(pdf!==undefined&&(typeof pdf!=="string"||pdf.length>4200000||!/^data:application\/pdf;base64,[A-Za-z0-9+/]+={0,2}$/.test(pdf)))return json({error:"PDF format is invalid or the PDF is too large."},400);
+  if(image&&pdf)return json({error:"Attach one file at a time."},400);
   if (!message) return json({ error: "Message cannot be empty." }, 400);
   if (message.length > MAX_MESSAGE_LENGTH) {
     return json({ error: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer.` }, 413);
@@ -95,7 +99,23 @@ export async function onRequestPost({ request, env }) {
 
   try {
     let result;
-    if (image) {
+    if (pdf) {
+      if (typeof env.AI.toMarkdown !== "function") return json({ error: "PDF conversion is not available on this AI binding." }, 503);
+      const binary = atob(pdf.slice(pdf.indexOf(",") + 1));
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const converted = await env.AI.toMarkdown({ name: "attached-document.pdf", blob: new Blob([bytes], { type: "application/pdf" }) });
+      const docs = Array.isArray(converted) ? converted : Array.isArray(converted?.result) ? converted.result : [converted];
+      const document = docs[0];
+      if (!document || document.format === "error" || typeof document.data !== "string" || !document.data.trim()) return json({ error: "PDF ka text read nahi ho saka. Doosri PDF try karein." }, 422);
+      const enriched = conversation.map(item => ({ ...item }));
+      const last = enriched[enriched.length - 1];
+      last.content = last.content + "\n\nAttached PDF content:\n" + document.data.slice(0, 24000);
+      result = await env.AI.run(env.SAAD_AI_MODEL || DEFAULT_MODEL, {
+        messages: [{ role: "system", content: SYSTEM_PROMPT + profileContext }, ...enriched],
+        max_tokens: 700
+      });
+    } else if (image) {
       const languageName = ({ hi: "Hindi", ur: "Urdu", en: "English", hinglish: "Hinglish" })[profileLanguage] || "the language used by the user";
       const recent = conversation.slice(0, -1).slice(-4).map(item => item.role + ": " + item.content.slice(0, 500)).join("\n");
       const question = [message, "Answer in " + languageName + ". Response style: " + profileStyle + ".", recent ? "Recent conversation context:\n" + recent : ""].filter(Boolean).join("\n\n").slice(0, 8000);
