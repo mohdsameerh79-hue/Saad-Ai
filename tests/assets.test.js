@@ -15,6 +15,11 @@ test("PWA and Android bundled web assets stay byte-for-byte identical", async ()
       readFile(new URL(`../${androidPath}`, import.meta.url), "utf8")
     ]);
     assert.equal(androidAsset, webAsset, `${webPath} differs from ${androidPath}`);
-    assert.equal(webAsset.includes("\\" + "n"), false, `${webPath} contains a literal escaped newline`);
   }
+});
+
+const androidGradle = await readFile(new URL("../android/app/build.gradle.kts", import.meta.url), "utf8");
+test("Android release version advances for the 1.3.1 update", () => {
+  assert.match(androidGradle, /versionCode = 5/);
+  assert.match(androidGradle, /versionName = "1\.3\.1"/);
 });

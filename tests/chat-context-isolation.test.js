@@ -13,7 +13,7 @@ test("browser and Android chat requests both include saved user preferences", ()
 
 test("a delayed answer is stored only in its originating conversation", () => {
   assert.match(app, /const target=sessions\.find\(x=>x\.id===replyChatId\)/);
-  assert.match(app, /if\(target\.id===activeChatId\)\{pending\.querySelector\("p"\)\.textContent=reply/);
+  assert.match(app, /if\(target\.id===activeChatId\)\{updateAssistantMessage\(pending,reply\)/);
   assert.match(app, /if\(replyChatId===activeChatId\)speak\(reply\)/);
-  assert.match(app, /if\(replyChatId===activeChatId\)pending\.querySelector\("p"\)\.textContent="Kuchh gadbad hui/);
+  assert.match(app, /if\(replyChatId===activeChatId\)updateAssistantMessage\(pending,"Kuchh gadbad hui/);
 });
