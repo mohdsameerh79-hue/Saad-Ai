@@ -197,7 +197,7 @@ class MainActivity : Activity() {
                     }
                     val maxApkBytes = 120L * 1024L * 1024L
                     val declaredSize = connection.contentLengthLong
-                    require(declaredSize in 1..maxApkBytes) { "APK file size valid nahi hai." }
+                    require(declaredSize == -1L || declaredSize in 1..maxApkBytes) { "APK file size valid nahi hai." }
                     val apkFile = File(cacheDir, "saad-ai-update.apk")
                     val digest = MessageDigest.getInstance("SHA-256")
                     var total = 0L
@@ -214,7 +214,7 @@ class MainActivity : Activity() {
                             }
                         }
                     }
-                    require(total > 0L && total == declaredSize) { "APK download incomplete hai." }
+                    require(total > 0L && (declaredSize == -1L || total == declaredSize)) { "APK download incomplete hai." }
                     val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
                     require(actualSha.equals(update.sha256, ignoreCase = true)) { "APK checksum match nahi hua; install roka gaya." }
 
