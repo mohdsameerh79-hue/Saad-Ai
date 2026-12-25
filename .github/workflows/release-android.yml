@@ -1,18 +1,16 @@
-name: Publish Saad AI Android Release
+name: Build Saad AI Signed Test APK
 
 on:
   push:
     branches:
       - "main"
-    tags:
-      - "v*"
     paths:
       - "android/app/build.gradle.kts"
       - ".github/workflows/release-android.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   signed-release:
@@ -60,7 +58,9 @@ jobs:
       - name: Verify signature, package, version, and create update manifest
         run: |
           set -euo pipefail
-          APK="android/app/build/outputs/apk/release/app-release.apk"
+          APK="$(find . -type f -path "*/outputs/apk/release/*.apk" -print -quit)"
+          test -n "$APK"
+          echo "Verified release APK path: $APK"
           test "$(stat -c%s "$APK")" -ge 52428800
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
@@ -74,13 +74,6 @@ jobs:
           VERSION_NAME="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' android/app/build.gradle.kts | head -1)"
           test -n "$VERSION_CODE"
           test -n "$VERSION_NAME"
-          RELEASE_TAG="v$VERSION_NAME"
-          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
-            test "$GITHUB_REF_NAME" = "$RELEASE_TAG"
-          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF_NAME" != "main" ]]; then
-            echo "Manual release publishing is allowed only from main." >&2
-            exit 1
-          fi
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           RELEASE_APK="$RUNNER_TEMP/Saad-AI-$VERSION_NAME.apk"
           cp "$APK" "$RELEASE_APK"
@@ -96,22 +89,24 @@ jobs:
             apkSha256,
             apkSizeBytes: Number(apkSizeBytes),
             signingCertSha256: signingCertSha256.toLowerCase(),
-            notes: "Official Saad AI Android update. Verified signature and checksum. Existing chats remain stored locally."
+            notes: "Saad AI test build. Verified signature and checksum. Install over the existing app; do not uninstall it."
           }, null, 2));
           NODE
           printf 'SAAD_RELEASE_APK=%s\n' "$RELEASE_APK" >> "$GITHUB_ENV"
           printf 'SAAD_RELEASE_VERSION=%s\n' "$VERSION_NAME" >> "$GITHUB_ENV"
           printf 'SAAD_RELEASE_TAG=%s\n' "$RELEASE_TAG" >> "$GITHUB_ENV"
-      - name: Publish official APK and update metadata
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Package private test build
         run: |
-          gh release create "$SAAD_RELEASE_TAG" \
-            "$SAAD_RELEASE_APK#Saad-AI-$SAAD_RELEASE_VERSION.apk" \
-            "$RUNNER_TEMP/update.json#update.json" \
-            --target "$GITHUB_SHA" \
-            --title "Saad AI $SAAD_RELEASE_VERSION" \
-            --notes "Saad AI $SAAD_RELEASE_VERSION. The app updater verifies APK size, checksum, package identity and signing certificate before requesting Android's in-place update confirmation. Keep the existing app installed."
+          mkdir -p dist
+          cp "$SAAD_RELEASE_APK" "dist/Saad-AI-$SAAD_RELEASE_VERSION-test.apk"
+          cp "$RUNNER_TEMP/update.json" dist/update.json
+      - name: Upload signed test APK and update manifest
+        uses: actions/upload-artifact@v4
+        with:
+          name: saad-ai-test-build
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
       - name: Remove injected Firebase config
         if: ${{ always() }}
         run: rm -f android/app/google-services.json
