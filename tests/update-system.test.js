@@ -60,5 +60,5 @@ test("Official release workflow publishes a direct APK and update manifest on ve
 test("Updater release advances app identity without changing its package name", () => {
   assert.match(gradle, /applicationId = "com\.saadai\.app"/);
   assert.match(gradle, /versionCode = 8/);
-  assert.match(gradle, /versionName = "1\.4\.0"/);
+  assert.match(gradle, /versionName = "1\.4\.1"/);
 });
