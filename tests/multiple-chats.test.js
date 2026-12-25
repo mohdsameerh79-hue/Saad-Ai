@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const native = await readFile(new URL("../android/app/src/main/java/com/saadai/app/MainActivity.kt", import.meta.url), "utf8");
 
 test("multi-chat storage migrates the previous single conversation", () => {
   assert.match(app, /CHATS_KEY="saad-ai-conversations"/);
@@ -66,4 +67,15 @@ test("Markdown parsing keeps raw HTML as text content, not executable markup", (
   assert.equal(blocks[0].type, "paragraph");
   assert.equal(blocks[0].text, "<img src=x onerror=alert(1)>");
   assert.doesNotMatch(app.slice(start, app.indexOf("function updateAssistantMessage", end)), /innerHTML/);
+});
+
+test("assistant copy works in Android WebView through the native clipboard bridge", () => {
+  assert.match(app, /window\.SaadNative\?\.copyText/);
+  assert.match(native, /@JavascriptInterface fun copyText\(text: String\)/);
+  assert.match(native, /ClipboardManager/);
+  assert.match(native, /text\.take\(30000\)/);
+});
+
+test("privacy note mentions local chat storage only once", () => {
+  assert.equal((html.match(/Chat history is saved on this device\./g) || []).length, 1);
 });

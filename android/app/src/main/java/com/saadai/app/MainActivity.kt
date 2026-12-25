@@ -3,6 +3,8 @@ package com.saadai.app
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -115,6 +117,14 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun copyText(text: String) {
+            val safeText = text.take(30000)
+            runOnUiThread {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Saad AI", safeText))
+            }
+        }
+
         @JavascriptInterface fun startListening(language: String) {
             runOnUiThread {
                 pendingLanguage = language

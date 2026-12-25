@@ -71,7 +71,7 @@ For persistent release signing, create and securely back up one private Android 
 
 Create the keystore on a trusted computer with Android Studio's signing wizard or Java `keytool`. Encode it as base64 (Linux: `base64 -w 0 saad-ai-release.jks`; macOS: `base64 saad-ai-release.jks | tr -d '\\n'`). Keep the original keystore and passwords in a secure offline backup. **Never commit the keystore or credentials, and never lose or replace the key:** every future signed update must use the same signing identity.
 
-The workflow can produce a signed release artifact when all four secrets are configured. A persistently signed build cannot retroactively match the signature of an already-installed debug build; the first signed installation may require a one-time replacement of the debug build.
+The workflow can produce a signed release artifact when all four secrets are configured. Before upload, CI verifies the APK signature with `apksigner`, confirms its certificate matches the configured keystore, and checks the application ID and release version metadata. A persistently signed build cannot retroactively match the signature of an already-installed debug build; the first signed installation may require a one-time replacement of the debug build.
 
 ## Current limitations
 
