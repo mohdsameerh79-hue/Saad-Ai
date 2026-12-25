@@ -67,9 +67,29 @@ test("Worker chat sends the selected model and returns the AI reply", async () =
   });
   assert.equal(response.status, 200);
   assert.equal(model, "@cf/openai/gpt-oss-20b");
-  assert.equal(input.max_tokens, 700);
+  assert.equal(input.max_tokens, 1200);
   assert.equal(input.messages.at(-1).content, "Assalamualaikum");
   assert.deepEqual(await response.json(), { reply: "Wa alaikum assalam!" });
+});
+
+
+
+test("Worker chat honors an explicitly configured model override", async () => {
+  let model = "";
+  const response = await worker.fetch(request("/api/chat", "POST", {
+    message: "Explain a simple idea",
+    messages: [{ role: "user", content: "Explain a simple idea" }]
+  }), {
+    SAAD_AI_MODEL: "@cf/example/publisher-approved-model",
+    AI: {
+      run: async (selectedModel) => {
+        model = selectedModel;
+        return { response: "A clear explanation." };
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.equal(model, "@cf/example/publisher-approved-model");
 });
 
 test("Worker chat routes validated image questions to the vision model", async () => {

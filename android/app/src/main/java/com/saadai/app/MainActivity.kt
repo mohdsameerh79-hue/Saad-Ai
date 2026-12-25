@@ -55,7 +55,7 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var pendingLanguage = "hi-IN"
     private var imageFileCallback: ValueCallback<Array<android.net.Uri>>? = null
-    private data class PendingAppUpdate(val url: String, val sha256: String, val requestId: String)
+    private data class PendingAppUpdate(val url: String, val sha256: String, val signingCertSha256: String, val expectedSizeBytes: Long, val requestId: String)
     private var pendingAppUpdate: PendingAppUpdate? = null
     private val updatePermissionRequestCode = 704
     private var hindiModel: Model? = null
@@ -180,6 +180,55 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun installedPackageInfo(): android.content.pm.PackageInfo {
+        val flags = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        return if (android.os.Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.of(flags.toLong())
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, flags)
+        }
+    }
+
+    private fun archivePackageInfo(apkFile: File): android.content.pm.PackageInfo? {
+        val flags = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
+        return if (android.os.Build.VERSION.SDK_INT >= 33) {
+            packageManager.getPackageArchiveInfo(
+                apkFile.absolutePath,
+                PackageManager.PackageInfoFlags.of(flags.toLong())
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageArchiveInfo(apkFile.absolutePath, flags)
+        }
+    }
+
+    private fun signingCertificateSha256(info: android.content.pm.PackageInfo): String {
+        val signatures = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            info.signingInfo?.apkContentsSigners
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        }
+        val signer = signatures?.singleOrNull()
+            ?: throw IllegalStateException("App signing certificate verify nahi ho saka. Official signed Saad AI build install karein.")
+        return MessageDigest.getInstance("SHA-256").digest(signer.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
+
     private fun downloadAndInstallUpdate(update: PendingAppUpdate) {
         io.execute {
             var sessionId = -1
@@ -204,9 +253,14 @@ class MainActivity : Activity() {
                         "objects.githubusercontent.com", "github-releases.githubusercontent.com")) {
                         "APK download unexpected server se aaya."
                     }
-                    val maxApkBytes = 120L * 1024L * 1024L
+                    val maxApkBytes = 200L * 1024L * 1024L
+                    require(update.expectedSizeBytes in (50L * 1024L * 1024L)..maxApkBytes) {
+                        "Update manifest mein APK size valid nahi hai."
+                    }
                     val declaredSize = connection.contentLengthLong
-                    require(declaredSize == -1L || declaredSize in 1..maxApkBytes) { "APK file size valid nahi hai." }
+                    require(declaredSize == -1L || declaredSize == update.expectedSizeBytes) {
+                        "APK ka advertised size aur release manifest match nahi karte."
+                    }
                     val apkFile = File(cacheDir, "saad-ai-update.apk")
                     val digest = MessageDigest.getInstance("SHA-256")
                     var total = 0L
@@ -223,13 +277,24 @@ class MainActivity : Activity() {
                             }
                         }
                     }
-                    require(total > 0L && (declaredSize == -1L || total == declaredSize)) { "APK download incomplete hai." }
+                    require(total == update.expectedSizeBytes &&
+                        (declaredSize == -1L || total == declaredSize)) {
+                        "APK download incomplete hai ya expected size se match nahi hua."
+                    }
                     val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
                     require(actualSha.equals(update.sha256, ignoreCase = true)) { "APK checksum match nahi hua; install roka gaya." }
 
-                    val archive = packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                    val archive = archivePackageInfo(apkFile)
                         ?: throw IllegalStateException("Downloaded APK valid nahi hai.")
                     require(archive.packageName == packageName) { "Yeh Saad AI ka official update package nahi hai." }
+                    val installedSigner = signingCertificateSha256(installedPackageInfo())
+                    require(installedSigner.equals(update.signingCertSha256, ignoreCase = true)) {
+                        "Phone par installed Saad AI ki signing key release key se alag hai. Data safe rakhne ke liye app uninstall na karein; pehle official release-signed version verify karna zaroori hai."
+                    }
+                    val downloadedSigner = signingCertificateSha256(archive)
+                    require(downloadedSigner.equals(update.signingCertSha256, ignoreCase = true)) {
+                        "Downloaded APK ka signing certificate official Saad AI release se match nahi karta."
+                    }
                     val archiveVersion = if (android.os.Build.VERSION.SDK_INT >= 28) {
                         archive.longVersionCode
                     } else {
@@ -501,8 +566,18 @@ class MainActivity : Activity() {
                     val versionCode = metadata.optInt("versionCode", -1)
                     val versionName = metadata.optString("versionName")
                     val sha256 = metadata.optString("apkSha256")
+                    val signingCertSha256 = metadata.optString("signingCertSha256")
+                    val apkSizeBytes = metadata.optLong("apkSizeBytes", -1L)
                     require(versionCode > 0 && versionName.isNotBlank() &&
-                        sha256.matches(Regex("(?i)[a-f0-9]{64}"))) { "Update metadata incomplete hai." }
+                        sha256.matches(Regex("(?i)[a-f0-9]{64}")) &&
+                        signingCertSha256.matches(Regex("(?i)[a-f0-9]{64}")) &&
+                        apkSizeBytes in (50L * 1024L * 1024L)..(200L * 1024L * 1024L)) {
+                        "Update metadata incomplete hai ya APK size/signing details invalid hain."
+                    }
+                    val installedSigner = signingCertificateSha256(installedPackageInfo())
+                    require(installedSigner.equals(signingCertSha256, ignoreCase = true)) {
+                        "Installed app ki signing key official update se match nahi karti. Uninstall karne se pehle app source/signature verify karein."
+                    }
                     val available = versionCode > BuildConfig.VERSION_CODE
                     updateCallback(requestId, JSONObject()
                         .put("ok", true)
@@ -512,6 +587,8 @@ class MainActivity : Activity() {
                         .put("versionCode", versionCode)
                         .put("apkUrl", apkUrl)
                         .put("sha256", sha256)
+                        .put("signingCertSha256", signingCertSha256)
+                        .put("apkSizeBytes", apkSizeBytes)
                         .put("notes", metadata.optString("notes"))
                         .put("message", if (available) "Naya update mil gaya." else "Saad AI latest version par hai."))
                 } catch (error: Exception) {
@@ -523,8 +600,20 @@ class MainActivity : Activity() {
             }
         }
 
-        @JavascriptInterface fun installUpdate(apkUrl: String, sha256: String, requestId: String) {
-            val pending = PendingAppUpdate(apkUrl, sha256, requestId)
+        @JavascriptInterface fun installUpdate(
+            apkUrl: String,
+            sha256: String,
+            signingCertSha256: String,
+            expectedSizeBytes: String,
+            requestId: String
+        ) {
+            val parsedSize = expectedSizeBytes.toLongOrNull()
+            if (parsedSize == null || parsedSize !in (50L * 1024L * 1024L)..(200L * 1024L * 1024L)) {
+                updateCallback(requestId, JSONObject().put("ok", false)
+                    .put("error", "APK size verify nahi ho saka. Dobara update check karein."))
+                return
+            }
+            val pending = PendingAppUpdate(apkUrl, sha256, signingCertSha256, parsedSize, requestId)
             runOnUiThread {
                 if (!packageManager.canRequestPackageInstalls()) {
                     pendingAppUpdate = pending
