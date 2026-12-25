@@ -1,16 +1,18 @@
 # Saad AI
 
-Saad AI is an installable, mobile-first assistant interface for Hindi, Urdu and Hinglish.
+Saad AI is a mobile-first, installable assistant for Hindi, Urdu, Hinglish and English. It includes a browser-based chat experience and an Android WebView app.
 
-## Included
+## Features
 
-- Responsive chat interface with browser speech-to-text.
-- Optional spoken replies with a user-controlled voice toggle and Hindi/Urdu/English voice-language selection.
-- Multi-turn chat context: the most recent seven messages are sent for each AI reply.
-- Conversation history stored locally in the current browser (last 50 messages), with a clear-chat control.
-- Offline app-shell caching and a small rule-based offline fallback.
-- Cloudflare Worker chat API with Workers AI model `@cf/openai/gpt-oss-20b`.
-- Automated backend tests and Android debug APK builds.
+- **AI chat:** Cloudflare Workers AI text model `@cf/openai/gpt-oss-20b`, with up to seven recent conversation messages sent as context.
+- **Multiple conversations:** Create, reopen, rename and delete saved chats. Conversation data is stored locally on the device.
+- **User profile:** Optional name, preferred language, intended use and response style. Profile preferences are stored locally and included with chat requests to personalize responses.
+- **Image questions:** Attach JPG, PNG or WebP images. The browser compresses images before sending them to the image-capable Workers AI model `@cf/moondream/moondream3.1-9B-A2B`.
+- **PDF questions:** Attach a PDF (up to 3 MB in the interface). The Worker uses the AI binding's `toMarkdown` conversion capability to extract document text, then sends a bounded text excerpt with the question to the text model.
+- **Voice:** Browser speech recognition and optional spoken replies, with language selection. Android provides native voice integration where available.
+- **Mobile-friendly composer:** Enter sends; Shift+Enter inserts a new line; the composer expands as text is entered.
+- **Installable app shell:** PWA caching, plus an Android WebView wrapper with file-picker support.
+- **Offline behavior:** The app shell can load offline and provides a small rule-based fallback. AI chat, image analysis and PDF analysis require an internet connection.
 
 ## Run tests
 
@@ -21,49 +23,65 @@ npm test
 node --check app.js
 ```
 
+## Architecture
+
+- Root files (`index.html`, `app.js`, `styles.css`, `sw.js`) power the PWA.
+- `functions/api/chat.js` provides the Cloudflare Pages chat endpoint.
+- `cloudflare/worker.js` provides the Cloudflare Worker endpoint and embedded app assets.
+- `android/` contains the Android WebView application.
+- `tests/` contains automated backend, asset-sync and regression tests.
+
+When changing shared UI files, keep the root PWA files, Android web assets and Worker embedded assets synchronized. Run the automated checks before merging.
+
+## Cloudflare configuration
+
+The Worker uses:
+
+- Workers AI binding: `AI`
+- KV namespace binding: `SAAD_SETTINGS`
+- Secret: `SAAD_ADMIN_TOKEN` (never commit its value)
+
+PDF support additionally requires the configured AI binding to expose `toMarkdown`. If the binding does not support PDF conversion, the API returns a clear unavailable-service response rather than pretending the file was read.
+
+The KV namespace ID is configured in `cloudflare/wrangler.toml`. To use **Save remotely**, add `SAAD_ADMIN_TOKEN` in Cloudflare Dashboard → Workers & Pages → `saad-ai-api` → Settings → Variables and Secrets, then enter the same private value in the app's Admin Settings panel. The public settings endpoint does not return the secret.
+
+Theme, accent colour and assistant display name can be updated remotely when the Worker secret and KV binding are configured. Structural UI changes and native Android changes still require a new app build.
+
 ## Security and privacy
 
 - Provider credentials are not stored in browser JavaScript or committed to this repository.
-- The endpoint limits request bodies and messages, validates JSON input and conversation roles, and does not expose provider error details.
-- Chat messages and the latest seven turns of context are sent to the configured AI service when the user submits a message.
-- Conversation history is stored only in the browser's local storage on the current device, limited to the last 50 messages, and can be cleared from the UI. It is not synced or backed up by this app.
+- API endpoints validate JSON input, message roles, attachment formats and request sizes, and avoid exposing provider error details.
+- Chat text, recent context and profile preferences are sent to the configured AI service when a message is submitted.
+- Images and PDFs are processed for the current request; attachment contents are not added to saved conversation history. The service must receive the attachment to analyze it.
+- Saved conversation text and profile preferences are stored in local browser/app storage on the current device. They are not synced by this app. Users can delete conversations or clear the current chat from the interface.
+- Do not add analytics, remote message logging or attachment retention without clear user notice and appropriate privacy controls.
 - Voice replies are off by default and can be enabled by the user.
-- Do not add analytics or message logging without a clear user notice and privacy controls.
 
-## Saad AI 1.3
+## Android build and update signing
 
-This release hardens Android WebView navigation, stops speech recognition and playback when the app is paused, clarifies that submitted messages are sent to the AI service while chat history remains on-device, and refreshes the PWA shell cache. Android version: 1.3.0 (versionCode 4). Existing branding and remote settings are retained.
+The Android workflow builds a debug APK for CI validation. Debug builds from different hosted runners may have different signing keys, so Android may reject an install-over-existing-app update if the signing identity changes.
 
-### Cloudflare Worker configuration
+For persistent release signing, create and securely back up one private Android release keystore, then add these four **GitHub Actions repository secrets**:
 
-The Worker uses these bindings and secrets:
-
-- AI binding: `AI`
-- KV namespace binding: `SAAD_SETTINGS` (namespace title: `saad-ai-public-settings`)
-- Secret: `SAAD_ADMIN_TOKEN` (never commit its value)
-
-The KV namespace ID is configured in `cloudflare/wrangler.toml`. Before using **Save remotely** in the app, add `SAAD_ADMIN_TOKEN` in Cloudflare Dashboard → Workers & Pages → `saad-ai-api` → Settings → Variables and Secrets. Enter that same private value in the app's Admin Settings panel. The public settings GET endpoint does not expose the secret.
-
-### Update behavior
-
-Theme, accent colour, welcome title/message, and assistant display name can be changed without rebuilding the APK after the Worker secret and KV binding are configured. Structural UI changes and native Android features still require a new APK.
-
-### Permanent Android update signing (one-time setup)
-
-The debug APK is useful for testing, but hosted CI runners may use different debug signing keys. Android can reject an update signed by a different key. To enable install-over-existing-app updates, create and keep one private Android release keystore, then add these four **GitHub Actions repository secrets** under Settings → Secrets and variables → Actions:
-
-1. `SAAD_ANDROID_KEYSTORE_BASE64` — base64 text of the `.jks` keystore file.
+1. `SAAD_ANDROID_KEYSTORE_BASE64` — base64 text of the `.jks` keystore.
 2. `SAAD_ANDROID_KEYSTORE_PASSWORD` — keystore password.
 3. `SAAD_ANDROID_KEY_ALIAS` — key alias.
 4. `SAAD_ANDROID_KEY_PASSWORD` — key password.
 
-Create the keystore on a trusted computer with Android Studio's signing wizard or Java `keytool`. Encode the file as base64 (Linux/macOS: `base64 -w 0 saad-ai-release.jks`; on macOS use `base64 saad-ai-release.jks | tr -d '\\n'`). Keep the original keystore and passwords in a secure offline backup. **Never commit the keystore, passwords, or base64 text to the repository, and never lose or replace the key**: every future update must use the same signing identity.
+Create the keystore on a trusted computer with Android Studio's signing wizard or Java `keytool`. Encode it as base64 (Linux: `base64 -w 0 saad-ai-release.jks`; macOS: `base64 saad-ai-release.jks | tr -d '\\n'`). Keep the original keystore and passwords in a secure offline backup. **Never commit the keystore or credentials, and never lose or replace the key:** every future signed update must use the same signing identity.
 
-Once all four secrets exist, the Android workflow automatically creates an additional `saad-ai-signed-release-apk` artifact. Until then, the workflow continues to produce the debug APK only. This setup cannot retroactively change the signature on an already-installed debug APK; the first installation of the persistently signed release may still require uninstalling the debug build once.
+The workflow can produce a signed release artifact when all four secrets are configured. A persistently signed build cannot retroactively match the signature of an already-installed debug build; the first signed installation may require a one-time replacement of the debug build.
 
 ## Current limitations
 
-- Offline mode is a small rule-based fallback, not an offline language model.
-- Speech recognition depends on browser support, selected language packs and microphone permission; Urdu recognition support varies by browser.
-- Voice output depends on voices installed on the device; Urdu voice availability varies.
-- Power-button activation requires native Android integration and explicit OS permissions; it is not included in this release.
+- Offline mode is not an offline language model.
+- Speech recognition depends on browser support, language packs and microphone permission; Urdu recognition availability varies.
+- Spoken output depends on voices installed on the device; Urdu voice availability varies.
+- Image and PDF understanding require a network connection and the corresponding Workers AI model/binding capability.
+- PDF text extraction is bounded before it is passed to the language model; complex layouts, scanned documents and image-only pages may not be interpreted reliably.
+- Global power-button activation is not included. Android restricts this behavior and it requires supported native integration and OS-level permissions.
+- Google/email sign-in is not implemented; it requires a properly configured identity provider and Android/web OAuth setup.
+
+## Development workflow
+
+Use a feature branch and pull request for changes. Merge only after automated checks pass. Preserve the existing project and its branding; do not replace the app with a separate project.
