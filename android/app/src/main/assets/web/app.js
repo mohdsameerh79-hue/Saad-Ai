@@ -384,7 +384,7 @@ installAppUpdateButton?.addEventListener("click",async()=>{
   installAppUpdateButton.disabled=true;
   appUpdateStatus.textContent="Official APK download aur verification shuru ho rahi hai...";
   try{
-    const result=await nativeUpdateCall("installUpdate",[appUpdateAvailable.apkUrl,appUpdateAvailable.sha256]);
+    const result=await nativeUpdateCall("installUpdate",[appUpdateAvailable.apkUrl,appUpdateAvailable.sha256,appUpdateAvailable.signingCertSha256,String(appUpdateAvailable.apkSizeBytes)]);
     if(!result.ok)throw new Error(result.error||"Update shuru nahi ho saka.");
     appUpdateStatus.textContent=result.message||"Android installer open ho raha hai.";
   }catch(error){
