@@ -16,6 +16,17 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.webkit.ValueCallback
+import androidx.credentials.CredentialManager
+import androidx.credentials.CredentialManagerCallback
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
+import androidx.credentials.exceptions.GetCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -139,6 +150,161 @@ class MainActivity : Activity() {
                 tts?.speak(text.take(4000), TextToSpeech.QUEUE_FLUSH, null, "saad-ai-reply")
             }
         }
+
+        private fun authCallback(requestId: String, result: JSONObject) {
+            if (!requestId.matches(Regex("[A-Za-z0-9_-]{1,100}"))) return
+            val payload = result.toString()
+            runOnUiThread {
+                if (!::web.isInitialized) return@runOnUiThread
+                web.evaluateJavascript(
+                    "window.__saadAuthResult && window.__saadAuthResult(" +
+                        JSONObject.quote(requestId) + "," + JSONObject.quote(payload) + ");",
+                    null
+                )
+            }
+        }
+
+        private fun authError(requestId: String, message: String) {
+            authCallback(requestId, JSONObject().put("ok", false).put("error", message))
+        }
+
+        private fun authSuccess(requestId: String, user: FirebaseUser?) {
+            if (user == null) {
+                authError(requestId, "Account details nahi mil sake. Dobara sign in karein.")
+                return
+            }
+            user.getIdToken(false)
+                .addOnSuccessListener { tokenResult ->
+                    val profile = JSONObject()
+                        .put("uid", user.uid)
+                        .put("displayName", user.displayName ?: "")
+                        .put("email", user.email ?: "")
+                        .put("photoUrl", user.photoUrl?.toString() ?: "")
+                        .put("provider", user.providerData.lastOrNull { it.providerId != "firebase" }?.providerId ?: "password")
+                    authCallback(requestId, JSONObject().put("ok", true)
+                        .put("idToken", tokenResult.token ?: "")
+                        .put("user", profile))
+                }
+                .addOnFailureListener {
+                    authError(requestId, "Login ho gaya, lekin secure session verify nahi ho saka.")
+                }
+        }
+
+        private fun authInstance(requestId: String): FirebaseAuth? = try {
+            FirebaseAuth.getInstance()
+        } catch (_: Exception) {
+            authError(requestId, "Firebase abhi configure nahi hai. Guest mode istemal kar sakte hain.")
+            null
+        }
+
+        @JavascriptInterface fun getCurrentUser(requestId: String) {
+            runOnUiThread {
+                val auth = authInstance(requestId) ?: return@runOnUiThread
+                val user = auth.currentUser
+                if (user == null) authCallback(requestId, JSONObject().put("ok", true).put("user", JSONObject.NULL))
+                else authSuccess(requestId, user)
+            }
+        }
+
+        @JavascriptInterface fun signInWithEmail(email: String, password: String, requestId: String) {
+            val safeEmail = email.trim().take(254)
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(safeEmail).matches() || password.isEmpty() || password.length > 128) {
+                authError(requestId, "Valid email aur password enter karein.")
+                return
+            }
+            val auth = authInstance(requestId) ?: return
+            auth.signInWithEmailAndPassword(safeEmail, password)
+                .addOnSuccessListener { authSuccess(requestId, it.user) }
+                .addOnFailureListener { authError(requestId, "Email ya password sahi nahi hai, ya connection mein dikkat hai.") }
+        }
+
+        @JavascriptInterface fun createAccount(email: String, password: String, displayName: String, requestId: String) {
+            val safeEmail = email.trim().take(254)
+            val safeName = displayName.trim().take(40)
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(safeEmail).matches() || password.length !in 8..128) {
+                authError(requestId, "Valid email aur kam se kam 8 characters ka password enter karein.")
+                return
+            }
+            val auth = authInstance(requestId) ?: return
+            auth.createUserWithEmailAndPassword(safeEmail, password)
+                .addOnSuccessListener { result ->
+                    val user = result.user
+                    if (user != null && safeName.isNotEmpty()) {
+                        val update = com.google.firebase.auth.UserProfileChangeRequest.Builder()
+                            .setDisplayName(safeName).build()
+                        user.updateProfile(update).addOnCompleteListener { authSuccess(requestId, user) }
+                    } else authSuccess(requestId, user)
+                }
+                .addOnFailureListener { authError(requestId, "Account nahi ban saka. Email pehle se registered ho sakta hai ya connection check karein.") }
+        }
+
+        @JavascriptInterface fun sendPasswordReset(email: String, requestId: String) {
+            val safeEmail = email.trim().take(254)
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(safeEmail).matches()) {
+                authError(requestId, "Valid email address enter karein.")
+                return
+            }
+            val auth = authInstance(requestId) ?: return
+            auth.sendPasswordResetEmail(safeEmail)
+                .addOnSuccessListener { authCallback(requestId, JSONObject().put("ok", true).put("message", "Agar is email par account hai, password reset link bhej diya gaya hai.")) }
+                .addOnFailureListener { authError(requestId, "Password reset email abhi nahi bheja ja saka. Email aur internet check karein.") }
+        }
+
+        @JavascriptInterface fun signOut(requestId: String) {
+            try {
+                FirebaseAuth.getInstance().signOut()
+                authCallback(requestId, JSONObject().put("ok", true).put("user", JSONObject.NULL))
+            } catch (_: Exception) {
+                authError(requestId, "Sign out abhi nahi ho saka.")
+            }
+        }
+
+        @JavascriptInterface fun signInWithGoogle(requestId: String) {
+            val auth = authInstance(requestId) ?: return
+            val clientIdResource = resources.getIdentifier("default_web_client_id", "string", packageName)
+            if (clientIdResource == 0) {
+                authError(requestId, "Google sign-in OAuth client abhi configure nahi hai.")
+                return
+            }
+            try {
+                val option = GetGoogleIdOption.Builder()
+                    .setServerClientId(getString(clientIdResource))
+                    .setFilterByAuthorizedAccounts(false)
+                    .setAutoSelectEnabled(false)
+                    .build()
+                val request = GetCredentialRequest.Builder()
+                    .addCredentialOption(option)
+                    .build()
+                CredentialManager.create(this@MainActivity).getCredentialAsync(
+                    this@MainActivity, request, null, mainExecutor,
+                    object : CredentialManagerCallback<GetCredentialResponse, GetCredentialException> {
+                        override fun onResult(response: GetCredentialResponse) {
+                            try {
+                                val credential = response.credential
+                                if (credential !is CustomCredential ||
+                                    credential.type != GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                                    authError(requestId, "Google account credential samajh nahi aaya.")
+                                    return
+                                }
+                                val google = GoogleIdTokenCredential.createFrom(credential.data)
+                                val firebaseCredential = GoogleAuthProvider.getCredential(google.idToken, null)
+                                auth.signInWithCredential(firebaseCredential)
+                                    .addOnSuccessListener { authSuccess(requestId, it.user) }
+                                    .addOnFailureListener { authError(requestId, "Google sign-in verify nahi ho saka.") }
+                            } catch (_: Exception) {
+                                authError(requestId, "Google sign-in response valid nahi tha.")
+                            }
+                        }
+                        override fun onError(e: GetCredentialException) {
+                            authError(requestId, "Google sign-in cancel hua ya available nahi hai. Dobara koshish karein.")
+                        }
+                    }
+                )
+            } catch (_: Exception) {
+                authError(requestId, "Google sign-in shuru nahi ho saka. OAuth settings check karein.")
+            }
+        }
+
         @JavascriptInterface fun sendChat(payload: String, callbackId: String) {
             io.execute {
                 val response = try {
