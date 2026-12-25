@@ -174,14 +174,14 @@ class MainActivity : Activity() {
                 authError(requestId, "Account details nahi mil sake. Dobara sign in karein.")
                 return
             }
+            val profile = JSONObject()
+                .put("uid", user.uid)
+                .put("displayName", user.displayName ?: "")
+                .put("email", user.email ?: "")
+                .put("photoUrl", user.photoUrl?.toString() ?: "")
+                .put("provider", user.providerData.lastOrNull { it.providerId != "firebase" }?.providerId ?: "password")
             user.getIdToken(false)
                 .addOnSuccessListener { tokenResult ->
-                    val profile = JSONObject()
-                        .put("uid", user.uid)
-                        .put("displayName", user.displayName ?: "")
-                        .put("email", user.email ?: "")
-                        .put("photoUrl", user.photoUrl?.toString() ?: "")
-                        .put("provider", user.providerData.lastOrNull { it.providerId != "firebase" }?.providerId ?: "password")
                     authCallback(requestId, JSONObject().put("ok", true)
                         .put("idToken", tokenResult.token ?: "")
                         .put("user", profile))
