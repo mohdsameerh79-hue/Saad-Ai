@@ -15,6 +15,63 @@ imageInput?.addEventListener("change",async()=>{const file=imageInput.files?.[0]
 async function readPdf(file){if(!file||file.type!=="application/pdf"||file.size>3*1024*1024)throw new Error("3 MB tak ki PDF file select karein.");const header=new TextDecoder().decode(await file.slice(0,5).arrayBuffer());if(header!=="%PDF-")throw new Error("Valid PDF file select karein.");return await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==="string"?resolve(reader.result):reject(new Error("PDF read nahi ho saki."));reader.onerror=()=>reject(new Error("PDF read nahi ho saki."));reader.readAsDataURL(file);});}
 attachPdfButton?.addEventListener("click",()=>pdfInput.click());
 pdfInput?.addEventListener("change",async()=>{const file=pdfInput.files?.[0];if(!file)return;hint.textContent="PDF tayyar ho rahi hai...";attachPdfButton.disabled=true;try{selectedImage=null;imageInput.value="";selectedPdf={dataUrl:await readPdf(file),name:file.name.slice(0,80)||"document.pdf"};renderImagePreview();hint.textContent="PDF attach ho gayi. Ab uske baare mein sawal bhejein.";}catch(error){selectedPdf=null;renderImagePreview();hint.textContent=error.message||"PDF attach nahi ho saki.";}finally{attachPdfButton.disabled=false;}});speechLanguage.addEventListener("change",()=>{try{localStorage.setItem("saad-ai-speech-language",speechLanguage.value);}catch{}});renderHistory();updateWelcome();
+
+/* Firebase account access is native-only; browser/PWA visitors keep guest mode. */
+const accountPanel=document.querySelector("#accountPanel");
+const accountStatus=document.querySelector("#accountStatus");
+const accountSignedOut=document.querySelector("#accountSignedOut");
+const accountSignedIn=document.querySelector("#accountSignedIn");
+let signedInUser=null,authRequestSequence=0;
+function nativeAuthCall(method,args=[]){
+  if(!window.SaadNative||typeof window.SaadNative[method]!=="function")return Promise.reject(new Error("Account sign-in Android app mein available hai. Guest mode use kar sakte hain."));
+  const requestId="auth-"+Date.now()+"-"+(++authRequestSequence);
+  window.__saadPendingAuth||={};
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{delete window.__saadPendingAuth[requestId];reject(new Error("Request ka jawab nahi mila. Dobara koshish karein."));},25000);
+    window.__saadPendingAuth[requestId]=raw=>{clearTimeout(timer);try{const result=JSON.parse(raw);if(result.ok)resolve(result);else reject(new Error(result.error||"Account request fail ho gayi."));}catch{reject(new Error("Account response samajh nahi aaya."));}};
+    try{window.SaadNative[method](...args,requestId);}catch(error){clearTimeout(timer);delete window.__saadPendingAuth[requestId];reject(error);}
+  });
+}
+window.__saadAuthResult=(id,raw)=>{const resolve=window.__saadPendingAuth?.[id];if(!resolve)return;delete window.__saadPendingAuth[id];resolve(raw);};
+function renderAccount(user){
+  signedInUser=user||null;
+  accountSignedOut.hidden=!!user;accountSignedIn.hidden=!user;
+  if(user){
+    document.querySelector("#accountDisplayName").textContent=user.displayName||"Saad AI user";
+    document.querySelector("#accountDisplayEmail").textContent=user.email||"";
+    document.querySelector("#accountProvider").textContent="Signed in · "+(user.provider==="google.com"?"Google":"Email");
+    accountStatus.textContent="Aapka account is device par signed in hai.";
+  }else accountStatus.textContent=window.SaadNative?"Guest mode active. Aap Google ya Email se sign in kar sakte hain.":"Browser mein account sign-in available nahi; guest mode active hai.";
+}
+async function refreshAccount(){
+  if(!window.SaadNative?.getCurrentUser){renderAccount(null);return;}
+  try{const result=await nativeAuthCall("getCurrentUser");renderAccount(result.user||null);}catch(error){renderAccount(null);accountStatus.textContent=error.message;}
+}
+document.querySelector("#accountOpen")?.addEventListener("click",()=>{accountPanel.hidden=false;refreshAccount();});
+document.querySelector("#accountClose")?.addEventListener("click",()=>{accountPanel.hidden=true;});
+async function runAccountAction(method,args,successText){
+  const buttons=accountPanel.querySelectorAll("button");buttons.forEach(button=>button.disabled=true);accountStatus.textContent="Please wait...";
+  try{const result=await nativeAuthCall(method,args);if(result.user)renderAccount(result.user);else if(method==="signOut")renderAccount(null);accountStatus.textContent=result.message||successText||"Done.";}
+  catch(error){accountStatus.textContent=error.message||"Account request fail ho gayi.";}
+  finally{buttons.forEach(button=>button.disabled=false);}
+}
+document.querySelector("#googleSignIn")?.addEventListener("click",()=>runAccountAction("signInWithGoogle",[],"Google sign-in successful."));
+document.querySelector("#emailSignIn")?.addEventListener("click",()=>{
+  const email=document.querySelector("#accountEmail").value.trim(),password=document.querySelector("#accountPassword").value;
+  if(!email||!password){accountStatus.textContent="Email aur password enter karein.";return;}
+  runAccountAction("signInWithEmail",[email,password],"Signed in successfully.");
+});
+document.querySelector("#emailCreate")?.addEventListener("click",()=>{
+  const name=document.querySelector("#accountName").value.trim(),email=document.querySelector("#accountEmail").value.trim(),password=document.querySelector("#accountPassword").value;
+  if(!email||password.length<8){accountStatus.textContent="Valid email aur kam se kam 8 characters ka password enter karein.";return;}
+  runAccountAction("createAccount",[email,password,name],"Account created.");
+});
+document.querySelector("#passwordReset")?.addEventListener("click",()=>{
+  const email=document.querySelector("#accountEmail").value.trim();if(!email){accountStatus.textContent="Pehle email address enter karein.";return;}
+  runAccountAction("sendPasswordReset",[email],"Agar is email par account hai to reset link bhej diya gaya hai.");
+});
+document.querySelector("#accountSignOut")?.addEventListener("click",()=>runAccountAction("signOut",[],"Signed out."));
+
 function cleanMessages(value){return Array.isArray(value)?value.filter(x=>x&&["user","assistant"].includes(x.role)&&typeof x.text==="string"&&x.text.length<=MAX_MESSAGE_LENGTH).slice(-MAX_HISTORY_MESSAGES):[];}
 function makeTitle(messages){const first=messages.find(x=>x.role==="user")?.text||"New chat";return first.length>34?first.slice(0,34).trim()+"…":first;}
 function createChatRecord(){return{id:"chat-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7),title:"New chat",updatedAt:Date.now(),messages:[]};}
