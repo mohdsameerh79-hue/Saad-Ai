@@ -2,8 +2,14 @@ name: Publish Saad AI Android Release
 
 on:
   push:
+    branches:
+      - "main"
     tags:
       - "v*"
+    paths:
+      - "android/app/build.gradle.kts"
+      - ".github/workflows/release-android.yml"
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -68,33 +74,44 @@ jobs:
           VERSION_NAME="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' android/app/build.gradle.kts | head -1)"
           test -n "$VERSION_CODE"
           test -n "$VERSION_NAME"
-          test "$GITHUB_REF_NAME" = "v$VERSION_NAME"
+          RELEASE_TAG="v$VERSION_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_TYPE" == "tag" ]]; then
+            test "$GITHUB_REF_NAME" = "$RELEASE_TAG"
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "$GITHUB_REF_NAME" != "main" ]]; then
+            echo "Manual release publishing is allowed only from main." >&2
+            exit 1
+          fi
           "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
           RELEASE_APK="$RUNNER_TEMP/Saad-AI-$VERSION_NAME.apk"
           cp "$APK" "$RELEASE_APK"
           APK_SHA256="$(sha256sum "$RELEASE_APK" | awk '{print $1}')"
-          node - "$VERSION_NAME" "$VERSION_CODE" "$APK_SHA256" > "$RUNNER_TEMP/update.json" <<'NODE'
+          APK_SIZE_BYTES="$(stat -c%s "$RELEASE_APK")"
+          node - "$VERSION_NAME" "$VERSION_CODE" "$APK_SHA256" "$APK_SIZE_BYTES" "$ACTUAL_SHA256" > "$RUNNER_TEMP/update.json" <<'NODE'
           const fs = require("node:fs");
-          const [versionName, versionCode, apkSha256] = process.argv.slice(2);
+          const [versionName, versionCode, apkSha256, apkSizeBytes, signingCertSha256] = process.argv.slice(2);
           process.stdout.write(JSON.stringify({
             packageName: "com.saadai.app",
             versionName,
             versionCode: Number(versionCode),
             apkSha256,
-            notes: "Official Saad AI Android update. Existing chats remain stored locally."
+            apkSizeBytes: Number(apkSizeBytes),
+            signingCertSha256: signingCertSha256.toLowerCase(),
+            notes: "Official Saad AI Android update. Verified signature and checksum. Existing chats remain stored locally."
           }, null, 2));
           NODE
           printf 'SAAD_RELEASE_APK=%s\n' "$RELEASE_APK" >> "$GITHUB_ENV"
           printf 'SAAD_RELEASE_VERSION=%s\n' "$VERSION_NAME" >> "$GITHUB_ENV"
+          printf 'SAAD_RELEASE_TAG=%s\n' "$RELEASE_TAG" >> "$GITHUB_ENV"
       - name: Publish official APK and update metadata
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$SAAD_RELEASE_TAG" \
             "$SAAD_RELEASE_APK#Saad-AI-$SAAD_RELEASE_VERSION.apk" \
             "$RUNNER_TEMP/update.json#update.json" \
+            --target "$GITHUB_SHA" \
             --title "Saad AI $SAAD_RELEASE_VERSION" \
-            --notes "Saad AI $SAAD_RELEASE_VERSION. Download this signed APK to update the installed app without uninstalling it. Keep the app installed and approve Android's update prompt."
+            --notes "Saad AI $SAAD_RELEASE_VERSION. The app updater verifies APK size, checksum, package identity and signing certificate before requesting Android's in-place update confirmation. Keep the existing app installed."
       - name: Remove injected Firebase config
         if: ${{ always() }}
         run: rm -f android/app/google-services.json
