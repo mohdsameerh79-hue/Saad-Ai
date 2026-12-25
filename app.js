@@ -62,7 +62,17 @@ document.querySelector("#accountOpen")?.addEventListener("click",()=>{showUtilit
 document.querySelector("#accountClose")?.addEventListener("click",hideUtilityScreen);
 async function runAccountAction(method,args,successText){
   const buttons=accountPanel.querySelectorAll("button");buttons.forEach(button=>button.disabled=true);accountStatus.textContent="Please wait...";
-  try{const result=await nativeAuthCall(method,args);if(result.user)renderAccount(result.user);else if(method==="signOut")renderAccount(null);accountStatus.textContent=result.message||successText||"Done.";}
+  try{
+    const pending=nativeAuthCall(method,args);
+    if(method==="signInWithEmail"||method==="createAccount"){
+      const passwordInput=document.querySelector("#accountPassword");
+      if(passwordInput)passwordInput.value="";
+      if(Array.isArray(args))args.fill("");
+    }
+    const result=await pending;
+    if(result.user)renderAccount(result.user);else if(method==="signOut")renderAccount(null);
+    accountStatus.textContent=result.message||successText||"Done.";
+  }
   catch(error){accountStatus.textContent=error.message||"Account request fail ho gayi.";}
   finally{buttons.forEach(button=>button.disabled=false);}
 }
