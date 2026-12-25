@@ -26,6 +26,8 @@ jobs:
           packages: "platform-tools platforms;android-35 build-tools;35.0.0"
       - name: Validate Hindi model preparation script
         run: bash -n android/scripts/prepare-hindi-model.sh
+      - name: Download and verify offline Hindi model assets (no APK)
+        run: bash android/scripts/prepare-hindi-model.sh
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
