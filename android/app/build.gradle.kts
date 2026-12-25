@@ -1,4 +1,6 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+val firebaseConfigPresent = file("google-services.json").isFile
+if (firebaseConfigPresent) pluginManager.apply("com.google.gms.google-services")
 val apiBase = providers.gradleProperty("saadApiBaseUrl").orElse("https://saad-ai-api.saad-ai-assistant-2026.workers.dev").get().trimEnd('/')
 val releaseStorePath = providers.environmentVariable("SAAD_ANDROID_KEYSTORE_PATH").orNull
 val releaseStorePassword = providers.environmentVariable("SAAD_ANDROID_KEYSTORE_PASSWORD").orNull
@@ -34,5 +36,18 @@ android {
     }
     buildFeatures { buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
+dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("androidx.credentials:credentials:1.5.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.5.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.1.1")
 }
