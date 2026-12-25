@@ -6,8 +6,8 @@ const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../cloudflare/worker.js", import.meta.url), "utf8");
 
 test("browser and Android chat requests both include saved user preferences", () => {
-  assert.match(app, /JSON\.stringify\(\{message,language:profile\.language\|\|"auto",messages,userProfile:profile\}\)/);
-  assert.match(app, /sendChat\(JSON\.stringify\(\{message,language:"auto",messages,userProfile:profile\}\),id\)/);
+  assert.match(app, /const payload=\{message,language:profile\.language\|\|"auto",messages,userProfile:profile/);
+  assert.match(app, /sendChat\(JSON\.stringify\(payload\),id\)/);
   assert.match(worker, /const name=typeof p\.name==="string"/);
 });
 
