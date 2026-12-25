@@ -53,7 +53,8 @@ jobs:
       - name: Build signed release APK
         run: |
           printf '%s' "$SAAD_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/saad-ai-release.jks"
-          echo "SAAD_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/saad-ai-release.jks" >> "$GITHUB_ENV"
+          export SAAD_ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/saad-ai-release.jks"
+          echo "SAAD_ANDROID_KEYSTORE_PATH=$SAAD_ANDROID_KEYSTORE_PATH" >> "$GITHUB_ENV"
           gradle -p android :app:assembleRelease
       - name: Verify signature, package, version, and create update manifest
         run: |
