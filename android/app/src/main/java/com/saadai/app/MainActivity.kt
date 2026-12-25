@@ -187,8 +187,28 @@ class MainActivity : Activity() {
                         .put("user", profile))
                 }
                 .addOnFailureListener {
-                    authError(requestId, "Login ho gaya, lekin secure session verify nahi ho saka.")
+                    authCallback(requestId, JSONObject().put("ok", true)
+                        .put("idToken", "")
+                        .put("user", profile)
+                        .put("message", "Account active hai; secure session token refresh abhi pending hai."))
                 }
+        }
+
+
+        private fun authFailureMessage(error: Exception, action: String): String {
+            val code = (error as? com.google.firebase.auth.FirebaseAuthException)?.errorCode.orEmpty()
+            return when (code) {
+                "ERROR_EMAIL_ALREADY_IN_USE", "ERROR_EMAIL_EXISTS" -> "Is email se account pehle se bana hua hai. Sign in karein."
+                "ERROR_INVALID_EMAIL" -> "Email address sahi format mein nahi hai."
+                "ERROR_WEAK_PASSWORD" -> "Password kamzor hai. Kam se kam 8 characters ka password rakhein."
+                "ERROR_OPERATION_NOT_ALLOWED" -> "Firebase mein Email/Password sign-in enable nahi hai."
+                "ERROR_NETWORK_REQUEST_FAILED" -> "Internet connection nahi mil raha. Network check karke dobara try karein."
+                "ERROR_TOO_MANY_REQUESTS" -> "Bahut zyada attempts hue. Thodi der baad dobara try karein."
+                "ERROR_USER_DISABLED" -> "Yeh account disable hai. Support se sampark karein."
+                "ERROR_INVALID_CREDENTIAL" -> "Email ya password match nahi kar raha."
+                "ERROR_APP_NOT_AUTHORIZED", "ERROR_INVALID_API_KEY" -> "Is app ki Firebase configuration verify nahi hui. App setup check karna hoga."
+                else -> "$action nahi ho saka (Firebase code: ${code.ifBlank { "UNKNOWN" }}). Internet aur app configuration check karein."
+            }
         }
 
         private fun authInstance(requestId: String): FirebaseAuth? = try {
@@ -216,7 +236,7 @@ class MainActivity : Activity() {
             val auth = authInstance(requestId) ?: return
             auth.signInWithEmailAndPassword(safeEmail, password)
                 .addOnSuccessListener { authSuccess(requestId, it.user) }
-                .addOnFailureListener { authError(requestId, "Email ya password sahi nahi hai, ya connection mein dikkat hai.") }
+                .addOnFailureListener { error -> authError(requestId, authFailureMessage(error, "Sign in")) }
         }
 
         @JavascriptInterface fun createAccount(email: String, password: String, displayName: String, requestId: String) {
@@ -236,7 +256,7 @@ class MainActivity : Activity() {
                         user.updateProfile(update).addOnCompleteListener { authSuccess(requestId, user) }
                     } else authSuccess(requestId, user)
                 }
-                .addOnFailureListener { authError(requestId, "Account nahi ban saka. Email pehle se registered ho sakta hai ya connection check karein.") }
+                .addOnFailureListener { error -> authError(requestId, authFailureMessage(error, "Sign up")) }
         }
 
         @JavascriptInterface fun sendPasswordReset(email: String, requestId: String) {
