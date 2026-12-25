@@ -1,21 +1,35 @@
 # Saad AI
 
-Saad AI is a mobile-first, installable assistant for Hindi, Urdu, Hinglish and English. It includes a browser-based chat experience and an Android WebView app.
+Saad AI is a mobile-first assistant for Hindi, Urdu, Hinglish and English. It includes a browser-based chat experience and an Android app built around a WebView.
 
-## Features
+**Current Android app:** 1.4.1 (versionCode 8), package `com.saadai.app`.
 
-- **AI chat:** Cloudflare Workers AI text model `@cf/openai/gpt-oss-20b`, with up to seven recent conversation messages sent as context.
-- **Multiple conversations:** Create, reopen, rename and delete saved chats. Conversation data is stored locally on the device.
-- **User profile:** Optional name, preferred language, intended use and response style. Profile preferences are stored locally and included with chat requests to personalize responses.
-- **Image questions:** Attach JPG, PNG or WebP images. The browser compresses images before sending them to the image-capable Workers AI model `@cf/moondream/moondream3.1-9B-A2B`.
-- **PDF questions:** Attach a PDF (up to 3 MB in the interface). The Worker uses the AI binding's `toMarkdown` conversion capability to extract document text, then sends a bounded text excerpt with the question to the text model.
-- **Voice:** Browser speech recognition and optional spoken replies, with language selection. Android provides native voice integration where available.
-- **Rich assistant replies:** Safe Markdown formatting for headings, lists, tables, quotes, links and code blocks, with response and code-copy controls.
-- **Mobile-friendly composer:** Enter sends; Shift+Enter inserts a new line; the composer expands as text is entered.
-- **Installable app shell:** PWA caching, plus an Android WebView wrapper with file-picker support.
-- **Offline behavior:** The app shell can load offline and provides a small rule-based fallback. AI chat, image analysis and PDF analysis require an internet connection.
+## Available features
 
-## Run tests
+- **AI chat:** Uses the configured Cloudflare Workers AI text model (currently `@cf/openai/gpt-oss-20b`) with up to 12 recent conversation messages as context.
+- **Multiple conversations:** Create, reopen, rename and delete chats. Conversation text is stored locally on the device.
+- **User profile:** Optional name, language, intended use and response style are stored locally and used to tailor replies.
+- **Image questions:** Attach JPG, PNG or WebP images. The app compresses images before sending them to the configured vision model (`@cf/moondream/moondream3.1-9B-A2B`).
+- **PDF questions:** Attach a PDF (up to 3 MB in the interface). The Worker uses the AI binding's `toMarkdown` capability to extract a bounded amount of text for the question.
+- **Voice:** Android includes native speech integration and a bundled small Hindi Vosk recognition model. Spoken replies use Android text-to-speech. Urdu speech recognition and voices depend on the device's installed support.
+- **Quick voice launch:** Android provides a Quick Settings tile that opens Saad AI and starts listening. It is not a global power-button shortcut.
+- **Rich replies:** Safe Markdown rendering for headings, lists, tables, quotes, links and code, with copy controls.
+- **Account access on Android:** Firebase Authentication integration includes Google sign-in, email/password sign-in and registration, password reset, current-user display and sign-out. Guest chat remains available. Actual sign-in requires Firebase Authentication providers and OAuth settings to be correctly enabled.
+- **App updates:** Android checks official GitHub Releases and verifies package identity, version, APK size, SHA-256 and signing certificate before asking Android to install an update over the existing app.
+- **Installable app shell:** PWA caching and Android WebView wrapper with file-picker support.
+- **Remote appearance settings:** Cloudflare KV-backed theme, accent, welcome text and assistant display name, protected by the Worker admin secret.
+
+## Important limits
+
+- **Online AI:** Text chat, image analysis and PDF analysis require an internet connection and the configured Cloudflare AI service.
+- **Offline mode:** The app shell can load offline and Android can perform Hindi speech recognition with the bundled Vosk model. There is no bundled offline LLM; the offline text fallback is limited and rule-based.
+- **No cloud chat sync:** Accounts do not upload or sync local chat history. Chats and profile data remain on the device.
+- **No built-in web search or external tool execution:** The current assistant backend calls the configured AI models; it does not yet have general web-search, calendar, email or third-party tool integrations.
+- **No global power-button activation:** Android restricts global power-button interception. Use the Quick Settings voice tile instead.
+- **Image/PDF limitations:** These features depend on network access and Cloudflare model/binding support. Scanned PDFs, complex layouts and image-only pages may not extract reliably.
+- **Model identity:** Saad AI uses the model configured in its backend. It is not GPT-6 and should not be represented as having identical capabilities to ChatGPT.
+
+## Development checks
 
 Requires Node.js 22 or newer:
 
@@ -24,15 +38,17 @@ npm test
 node --check app.js
 ```
 
+CI runs the Node test suite and validates the Android assets. The signed Android workflow also builds a release APK, verifies its signing certificate, package, version and checksum, then uploads a **private GitHub Actions artifact** for testing. It does not publish a public GitHub Release.
+
 ## Architecture
 
 - Root files (`index.html`, `app.js`, `styles.css`, `sw.js`) power the PWA.
-- `functions/api/chat.js` provides the Cloudflare Pages chat endpoint.
-- `cloudflare/worker.js` provides the Cloudflare Worker endpoint and embedded app assets.
-- `android/` contains the Android WebView application.
-- `tests/` contains automated backend, asset-sync and regression tests.
+- `functions/api/chat.js` contains the Cloudflare Pages chat handler.
+- `cloudflare/worker.js` serves the Worker API and embedded web assets.
+- `android/` contains the Android application and native bridge.
+- `tests/` contains API, asset-sync and regression tests.
 
-When changing shared UI files, keep the root PWA files, Android web assets and Worker embedded assets synchronized. Run the automated checks before merging.
+When shared UI files change, keep the root PWA files, Android bundled web assets and Worker embedded assets synchronized.
 
 ## Cloudflare configuration
 
@@ -42,47 +58,33 @@ The Worker uses:
 - KV namespace binding: `SAAD_SETTINGS`
 - Secret: `SAAD_ADMIN_TOKEN` (never commit its value)
 
-PDF support additionally requires the configured AI binding to expose `toMarkdown`. If the binding does not support PDF conversion, the API returns a clear unavailable-service response rather than pretending the file was read.
+PDF support additionally requires the AI binding to expose `toMarkdown`. If unavailable, the API returns an error instead of pretending the PDF was read.
 
-The KV namespace ID is configured in `cloudflare/wrangler.toml`. To use **Save remotely**, add `SAAD_ADMIN_TOKEN` in Cloudflare Dashboard → Workers & Pages → `saad-ai-api` → Settings → Variables and Secrets, then enter the same private value in the app's Admin Settings panel. The public settings endpoint does not return the secret.
+To use remote appearance settings, add `SAAD_ADMIN_TOKEN` in Cloudflare Dashboard → Workers & Pages → `saad-ai-api` → Settings → Variables and Secrets, then enter the same private value in the app's Admin Settings panel.
 
-Theme, accent colour and assistant display name can be updated remotely when the Worker secret and KV binding are configured. Structural UI changes and native Android changes still require a new app build.
+## Firebase configuration
 
-## Security and privacy
+The signed Android workflow reads the protected GitHub Actions secret `SAAD_FIREBASE_ANDROID_JSON` and injects its JSON contents during the build. It validates that the Firebase project ID and Android package `com.saadai.app` match. The file is removed after the build and must not be committed.
 
-- Provider credentials are not stored in browser JavaScript or committed to this repository.
-- API endpoints validate JSON input, message roles, attachment formats and request sizes, and avoid exposing provider error details.
-- Chat text, recent context and profile preferences are sent to the configured AI service when a message is submitted.
-- Images and PDFs are processed for the current request; attachment contents are not added to saved conversation history. The service must receive the attachment to analyze it.
-- Saved conversation text and profile preferences are stored in local browser/app storage on the current device. They are not synced by this app. Users can delete conversations or clear the current chat from the interface.
-- Do not add analytics, remote message logging or attachment retention without clear user notice and appropriate privacy controls.
-- Voice replies are off by default and can be enabled by the user.
+In Firebase Console, confirm that Google and Email/Password providers are enabled and that the app's release signing certificate fingerprints are registered. The browser/PWA remains guest-only; native Firebase sign-in is implemented for Android.
 
-## Android build and update signing
+## Android signing and update policy
 
-The Android workflow builds a debug APK for CI validation. Debug builds from different hosted runners may have different signing keys, so Android may reject an install-over-existing-app update if the signing identity changes.
+The Android application ID and signing identity must remain stable for in-place updates. The release workflow requires the existing four GitHub Actions secrets:
 
-For persistent release signing, create and securely back up one private Android release keystore, then add these four **GitHub Actions repository secrets**:
+1. `SAAD_ANDROID_KEYSTORE_BASE64`
+2. `SAAD_ANDROID_KEYSTORE_PASSWORD`
+3. `SAAD_ANDROID_KEY_ALIAS`
+4. `SAAD_ANDROID_KEY_PASSWORD`
 
-1. `SAAD_ANDROID_KEYSTORE_BASE64` — base64 text of the `.jks` keystore.
-2. `SAAD_ANDROID_KEYSTORE_PASSWORD` — keystore password.
-3. `SAAD_ANDROID_KEY_ALIAS` — key alias.
-4. `SAAD_ANDROID_KEY_PASSWORD` — key password.
+Never regenerate, replace, commit or share the release keystore or its passwords. CI verifies the APK signature against the expected release certificate before uploading the test artifact.
 
-Create the keystore on a trusted computer with Android Studio's signing wizard or Java `keytool`. Encode it as base64 (Linux: `base64 -w 0 saad-ai-release.jks`; macOS: `base64 saad-ai-release.jks | tr -d '\\n'`). Keep the original keystore and passwords in a secure offline backup. **Never commit the keystore or credentials, and never lose or replace the key:** every future signed update must use the same signing identity.
+The current build workflow uploads a private `saad-ai-test-build` artifact only. It does not create a public release. Once the owner has tested and explicitly approved a build, publishing its APK and `update.json` as an official GitHub Release is a separate owner-controlled step; the in-app updater reads official Releases, not private Actions artifacts.
 
-The workflow can produce a signed release artifact when all four secrets are configured. Before upload, CI verifies the APK signature with `apksigner`, confirms its certificate matches the configured keystore, and checks the application ID and release version metadata. A persistently signed build cannot retroactively match the signature of an already-installed debug build; the first signed installation may require a one-time replacement of the debug build.
+## Privacy and security
 
-## Current limitations
-
-- Offline mode is not an offline language model.
-- Speech recognition depends on browser support, language packs and microphone permission; Urdu recognition availability varies.
-- Spoken output depends on voices installed on the device; Urdu voice availability varies.
-- Image and PDF understanding require a network connection and the corresponding Workers AI model/binding capability.
-- PDF text extraction is bounded before it is passed to the language model; complex layouts, scanned documents and image-only pages may not be interpreted reliably.
-- Global power-button activation is not included. Android restricts this behavior and it requires supported native integration and OS-level permissions.
-- Google/email sign-in is not implemented; it requires a properly configured identity provider and Android/web OAuth setup.
-
-## Development workflow
-
-Use a feature branch and pull request for changes. Merge only after automated checks pass. Preserve the existing project and its branding; do not replace the app with a separate project.
+- Chat text, recent context and selected profile preferences are sent to the configured AI service when a message is submitted.
+- Images and PDFs are sent for the current request; attachment contents are not added to saved conversation history.
+- Saved chat text and profile preferences are stored locally on the current device and are not cloud-synced.
+- Passwords are handled by Firebase Authentication and must never be written to local storage, logs, analytics or the Saad AI Worker.
+- Do not add analytics, remote message logging or attachment retention without clear notice and appropriate privacy controls.
