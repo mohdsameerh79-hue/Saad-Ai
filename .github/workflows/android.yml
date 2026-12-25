@@ -50,6 +50,19 @@ jobs:
       - name: Build persistently signed release APK
         if: ${{ env.SAAD_ANDROID_KEYSTORE_BASE64 != '' && env.SAAD_ANDROID_KEYSTORE_PASSWORD != '' && env.SAAD_ANDROID_KEY_ALIAS != '' && env.SAAD_ANDROID_KEY_PASSWORD != '' }}
         run: gradle -p android :app:assembleRelease
+      - name: Verify signed release APK integrity
+        if: ${{ env.SAAD_ANDROID_KEYSTORE_BASE64 != '' && env.SAAD_ANDROID_KEYSTORE_PASSWORD != '' && env.SAAD_ANDROID_KEY_ALIAS != '' && env.SAAD_ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
+          keytool -exportcert -alias "$SAAD_ANDROID_KEY_ALIAS" -keystore "$SAAD_ANDROID_KEYSTORE_PATH" -storepass "$SAAD_ANDROID_KEYSTORE_PASSWORD" -file "$RUNNER_TEMP/expected-release-cert.der"
+          EXPECTED_SHA256="$(sha256sum "$RUNNER_TEMP/expected-release-cert.der" | awk '{print toupper($1)}')"
+          ACTUAL_SHA256="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print toupper($2); exit}')"
+          test -n "$ACTUAL_SHA256"
+          test "$EXPECTED_SHA256" = "$ACTUAL_SHA256"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='5' versionName='1.3.1'"
       - name: Upload signed release APK
         if: ${{ env.SAAD_ANDROID_KEYSTORE_BASE64 != '' && env.SAAD_ANDROID_KEYSTORE_PASSWORD != '' && env.SAAD_ANDROID_KEY_ALIAS != '' && env.SAAD_ANDROID_KEY_PASSWORD != '' }}
         uses: actions/upload-artifact@v4
