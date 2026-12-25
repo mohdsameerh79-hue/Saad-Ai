@@ -2,11 +2,19 @@ package com.saadai.app
 
 import android.Manifest
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
+import android.content.pm.PackageInstaller
 import android.os.Bundle
+import android.net.Uri
+import android.provider.Settings
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.security.MessageDigest
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -41,6 +49,10 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var pendingLanguage = "hi-IN"
     private var imageFileCallback: ValueCallback<Array<android.net.Uri>>? = null
+    private data class PendingAppUpdate(val url: String, val sha256: String, val requestId: String)
+    private var pendingAppUpdate: PendingAppUpdate? = null
+    private val updatePermissionRequestCode = 704
+
 
     private var pageLoaded = false
     private var pendingStartVoice = false
@@ -125,6 +137,127 @@ class MainActivity : Activity() {
                 "window.SaadNative && window.SaadNative.startListening('hi-IN')",
                 null
             )
+        }
+    }
+
+
+    private fun updateCallback(requestId: String, result: JSONObject) {
+        if (!requestId.matches(Regex("[A-Za-z0-9_-]{1,100}"))) return
+        val payload = result.toString()
+        runOnUiThread {
+            if (!::web.isInitialized) return@runOnUiThread
+            web.evaluateJavascript(
+                "window.__saadUpdateResult && window.__saadUpdateResult(" +
+                    JSONObject.quote(requestId) + "," + JSONObject.quote(payload) + ");",
+                null
+            )
+        }
+    }
+
+    private fun fetchUpdateJson(url: String): JSONObject {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = true
+        connection.connectTimeout = 15000
+        connection.readTimeout = 20000
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "SaadAI-Android-Updater")
+        try {
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Update server response: HTTP $code")
+            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { JSONObject(it.readText()) }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun downloadAndInstallUpdate(update: PendingAppUpdate) {
+        io.execute {
+            var sessionId = -1
+            try {
+                val apkUri = Uri.parse(update.url)
+                require(apkUri.scheme == "https" && apkUri.host == "github.com" &&
+                    apkUri.path.orEmpty().startsWith("/mohdsameerh79-hue/Saad-Ai/releases/download/")) {
+                    "Update link official Saad AI GitHub release ka nahi hai."
+                }
+                require(update.sha256.matches(Regex("(?i)[a-f0-9]{64}"))) { "Update checksum invalid hai." }
+
+                val connection = URL(update.url).openConnection() as HttpURLConnection
+                connection.instanceFollowRedirects = true
+                connection.connectTimeout = 20000
+                connection.readTimeout = 60000
+                connection.setRequestProperty("User-Agent", "SaadAI-Android-Updater")
+                try {
+                    val code = connection.responseCode
+                    require(code in 200..299) { "APK download fail hua (HTTP $code)." }
+                    val finalHost = connection.url.host.lowercase(Locale.US)
+                    require(finalHost in setOf("github.com", "release-assets.githubusercontent.com",
+                        "objects.githubusercontent.com", "github-releases.githubusercontent.com")) {
+                        "APK download unexpected server se aaya."
+                    }
+                    val maxApkBytes = 120L * 1024L * 1024L
+                    val declaredSize = connection.contentLengthLong
+                    require(declaredSize in 1..maxApkBytes) { "APK file size valid nahi hai." }
+                    val apkFile = File(cacheDir, "saad-ai-update.apk")
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    var total = 0L
+                    connection.inputStream.use { input ->
+                        FileOutputStream(apkFile).use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read < 0) break
+                                total += read
+                                require(total <= maxApkBytes) { "APK file size limit se badi hai." }
+                                digest.update(buffer, 0, read)
+                                output.write(buffer, 0, read)
+                            }
+                        }
+                    }
+                    require(total > 0L && total == declaredSize) { "APK download incomplete hai." }
+                    val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+                    require(actualSha.equals(update.sha256, ignoreCase = true)) { "APK checksum match nahi hua; install roka gaya." }
+
+                    val archive = packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                        ?: throw IllegalStateException("Downloaded APK valid nahi hai.")
+                    require(archive.packageName == packageName) { "Yeh Saad AI ka official update package nahi hai." }
+                    @Suppress("DEPRECATION")
+                    val archiveVersion = archive.longVersionCode
+                    require(archiveVersion > BuildConfig.VERSION_CODE.toLong()) { "Yeh version current app se naya nahi hai." }
+
+                    val installer = packageManager.packageInstaller
+                    val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                    params.setAppPackageName(packageName)
+                    params.setSize(apkFile.length())
+                    sessionId = installer.createSession(params)
+                    installer.openSession(sessionId).use { session ->
+                        FileInputStream(apkFile).use { input ->
+                            session.openWrite("base.apk", 0, apkFile.length()).use { output ->
+                                input.copyTo(output)
+                                session.fsync(output)
+                            }
+                        }
+                        val callbackIntent = Intent(this, SaadInstallReceiver::class.java)
+                            .setAction(SaadInstallReceiver.ACTION_INSTALL_STATUS)
+                        val pending = PendingIntent.getBroadcast(
+                            this, sessionId, callbackIntent,
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                        )
+                        session.commit(pending.intentSender)
+                    }
+                    updateCallback(update.requestId, JSONObject()
+                        .put("ok", true)
+                        .put("message", "APK verify ho gaya. Android ka install confirmation khulne wala hai."))
+                } finally {
+                    connection.disconnect()
+                }
+            } catch (error: Exception) {
+                if (sessionId >= 0) {
+                    try { packageManager.packageInstaller.abandonSession(sessionId) } catch (_: Exception) {}
+                }
+                updateCallback(update.requestId, JSONObject()
+                    .put("ok", false)
+                    .put("error", error.message ?: "Update install nahi ho saka."))
+            }
         }
     }
 
@@ -326,6 +459,81 @@ class MainActivity : Activity() {
             }
         }
 
+
+        @JavascriptInterface fun checkForUpdates(requestId: String) {
+            io.execute {
+                try {
+                    val release = fetchUpdateJson("https://api.github.com/repos/mohdsameerh79-hue/Saad-Ai/releases/latest")
+                    val assets = release.optJSONArray("assets") ?: throw IllegalStateException("Release assets nahi mile.")
+                    var apkUrl = ""
+                    var metadataUrl = ""
+                    for (index in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(index) ?: continue
+                        when (asset.optString("name")) {
+                            "update.json" -> metadataUrl = asset.optString("browser_download_url")
+                            else -> if (asset.optString("name").endsWith(".apk", ignoreCase = true)) {
+                                apkUrl = asset.optString("browser_download_url")
+                            }
+                        }
+                    }
+                    require(metadataUrl.isNotBlank() && apkUrl.isNotBlank()) {
+                        "Official signed APK release abhi publish nahi hui."
+                    }
+                    require(apkUrl.startsWith("https://github.com/mohdsameerh79-hue/Saad-Ai/releases/download/")) {
+                        "Release APK link verify nahi hua."
+                    }
+                    val metadata = fetchUpdateJson(metadataUrl)
+                    require(metadata.optString("packageName") == packageName) { "Update package Saad AI se match nahi karta." }
+                    val versionCode = metadata.optInt("versionCode", -1)
+                    val versionName = metadata.optString("versionName")
+                    val sha256 = metadata.optString("apkSha256")
+                    require(versionCode > 0 && versionName.isNotBlank() &&
+                        sha256.matches(Regex("(?i)[a-f0-9]{64}"))) { "Update metadata incomplete hai." }
+                    val available = versionCode > BuildConfig.VERSION_CODE
+                    updateCallback(requestId, JSONObject()
+                        .put("ok", true)
+                        .put("available", available)
+                        .put("currentVersion", BuildConfig.VERSION_NAME)
+                        .put("versionName", versionName)
+                        .put("versionCode", versionCode)
+                        .put("apkUrl", apkUrl)
+                        .put("sha256", sha256)
+                        .put("notes", metadata.optString("notes"))
+                        .put("message", if (available) "Naya update mil gaya." else "Saad AI latest version par hai."))
+                } catch (error: Exception) {
+                    val message = if (error.message.orEmpty().contains("HTTP 404")) {
+                        "Abhi koi official update release nahi hui."
+                    } else error.message ?: "Update check nahi ho saka."
+                    updateCallback(requestId, JSONObject().put("ok", false).put("error", message))
+                }
+            }
+        }
+
+        @JavascriptInterface fun installUpdate(apkUrl: String, sha256: String, requestId: String) {
+            val pending = PendingAppUpdate(apkUrl, sha256, requestId)
+            runOnUiThread {
+                if (!packageManager.canRequestPackageInstalls()) {
+                    pendingAppUpdate = pending
+                    try {
+                        startActivityForResult(
+                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
+                            updatePermissionRequestCode
+                        )
+                        updateCallback(requestId, JSONObject()
+                            .put("ok", true)
+                            .put("message", "Settings mein Saad AI ke liye install permission allow karein. Wapas aate hi update download hoga."))
+                    } catch (error: Exception) {
+                        pendingAppUpdate = null
+                        updateCallback(requestId, JSONObject()
+                            .put("ok", false)
+                            .put("error", error.message ?: "Install permission settings nahi khul sake."))
+                    }
+                } else {
+                    downloadAndInstallUpdate(pending)
+                }
+            }
+        }
+
         @JavascriptInterface fun sendChat(payload: String, callbackId: String) {
             io.execute {
                 val response = try {
@@ -350,6 +558,17 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Android API; retained for WebView file chooser compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == updatePermissionRequestCode) {
+            val pending = pendingAppUpdate
+            pendingAppUpdate = null
+            if (pending != null) {
+                if (packageManager.canRequestPackageInstalls()) downloadAndInstallUpdate(pending)
+                else updateCallback(pending.requestId, JSONObject()
+                    .put("ok", false)
+                    .put("error", "Install permission allow nahi hui. Update abhi install nahi hua."))
+            }
+            return
+        }
         if (requestCode == 702) {
             imageFileCallback?.onReceiveValue(
                 WebChromeClient.FileChooserParams.parseResult(resultCode, data)
