@@ -9,7 +9,7 @@ TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "${TEMP_DIR}"' EXIT
 
 mkdir -p "${TEMP_DIR}/extracted"
-curl --fail --location --silent --show-error --retry 3 --proto '=https' --tlsv1.2 \
+curl --fail --location --silent --show-error --retry 3 --retry-all-errors --retry-delay 2 --connect-timeout 20 --max-time 240 --proto '=https' --tlsv1.2 \
   "${MODEL_URL}" --output "${TEMP_DIR}/${MODEL_NAME}.zip"
 ARCHIVE_BYTES="$(wc -c < "${TEMP_DIR}/${MODEL_NAME}.zip" | tr -d ' ')"
 test "${ARCHIVE_BYTES}" -ge 25000000
