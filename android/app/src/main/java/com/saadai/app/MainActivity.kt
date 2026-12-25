@@ -55,7 +55,7 @@ class MainActivity : Activity() {
     private val io = Executors.newSingleThreadExecutor()
     private var pendingLanguage = "hi-IN"
     private var imageFileCallback: ValueCallback<Array<android.net.Uri>>? = null
-    private data class PendingAppUpdate(val url: String, val sha256: String, val signingCertSha256: String, val expectedSizeBytes: Long, val requestId: String)
+    private data class PendingAppUpdate(val url: String, val sha256: String, val signingCertSha256: String, val expectedSizeBytes: Long, val expectedVersionCode: Long, val expectedVersionName: String, val requestId: String)
     private var pendingAppUpdate: PendingAppUpdate? = null
     private val updatePermissionRequestCode = 704
     private var hindiModel: Model? = null
@@ -302,6 +302,9 @@ class MainActivity : Activity() {
                         archive.versionCode.toLong()
                     }
                     require(archiveVersion > BuildConfig.VERSION_CODE.toLong()) { "Yeh version current app se naya nahi hai." }
+                    require(archiveVersion == update.expectedVersionCode && archive.versionName == update.expectedVersionName) {
+                        "Downloaded APK ka version release manifest se match nahi karta."
+                    }
 
                     val installer = packageManager.packageInstaller
                     val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -605,15 +608,20 @@ class MainActivity : Activity() {
             sha256: String,
             signingCertSha256: String,
             expectedSizeBytes: String,
+            expectedVersionCode: String,
+            expectedVersionName: String,
             requestId: String
         ) {
             val parsedSize = expectedSizeBytes.toLongOrNull()
-            if (parsedSize == null || parsedSize !in (50L * 1024L * 1024L)..(200L * 1024L * 1024L)) {
+            val parsedVersionCode = expectedVersionCode.toLongOrNull()
+            if (parsedSize == null || parsedSize !in (50L * 1024L * 1024L)..(200L * 1024L * 1024L) ||
+                parsedVersionCode == null || parsedVersionCode <= BuildConfig.VERSION_CODE.toLong() ||
+                expectedVersionName.isBlank() || expectedVersionName.length > 30) {
                 updateCallback(requestId, JSONObject().put("ok", false)
                     .put("error", "APK size verify nahi ho saka. Dobara update check karein."))
                 return
             }
-            val pending = PendingAppUpdate(apkUrl, sha256, signingCertSha256, parsedSize, requestId)
+            val pending = PendingAppUpdate(apkUrl, sha256, signingCertSha256, parsedSize, parsedVersionCode, expectedVersionName, requestId)
             runOnUiThread {
                 if (!packageManager.canRequestPackageInstalls()) {
                     pendingAppUpdate = pending
