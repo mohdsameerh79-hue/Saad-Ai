@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 
 const app = await readFile(new URL("../app.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -23,4 +24,46 @@ test("chat list actions use text nodes and bounded local storage", () => {
   assert.match(app, /open\.textContent=item\.title/);
   assert.match(app, /MAX_CHATS=30/);
   assert.match(app, /MAX_HISTORY_MESSAGES=50/);
+});
+
+test("Markdown parser recognizes headings, lists, tables, quotes and fenced code", () => {
+  const start = app.indexOf("function parseMarkdownBlocks(source){");
+  const end = app.indexOf("\nfunction appendInlineMarkdown", start);
+  assert.ok(start >= 0 && end > start, "Markdown parser should exist");
+  const parse = vm.runInNewContext("(" + app.slice(start, end) + ")");
+  const blocks = JSON.parse(JSON.stringify(parse([
+    "# Heading",
+    "",
+    "**bold** paragraph",
+    "",
+    "- first",
+    "- second",
+    "",
+    "| Name | Value |",
+    "| --- | --- |",
+    "| A | 1 |",
+    "",
+    "> quoted",
+    "",
+    "```js",
+    "const answer = 42;",
+    "```"
+  ].join("\n"))));
+  assert.deepEqual(blocks.map(block => block.type), [
+    "heading", "paragraph", "list", "table", "quote", "code"
+  ]);
+  assert.equal(blocks[2].items.length, 2);
+  assert.deepEqual(blocks[3].headers, ["Name", "Value"]);
+  assert.equal(blocks[4].text, "quoted");
+  assert.equal(blocks[5].content, "const answer = 42;");
+});
+
+test("Markdown parsing keeps raw HTML as text content, not executable markup", () => {
+  const start = app.indexOf("function parseMarkdownBlocks(source){");
+  const end = app.indexOf("\nfunction appendInlineMarkdown", start);
+  const parse = vm.runInNewContext("(" + app.slice(start, end) + ")");
+  const blocks = JSON.parse(JSON.stringify(parse("<img src=x onerror=alert(1)>")));
+  assert.equal(blocks[0].type, "paragraph");
+  assert.equal(blocks[0].text, "<img src=x onerror=alert(1)>");
+  assert.doesNotMatch(app.slice(start, app.indexOf("function updateAssistantMessage", end)), /innerHTML/);
 });
