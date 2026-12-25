@@ -25,3 +25,6 @@ body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -15%,#1
 :root[data-theme="light"] .message p{color:#17291f}
 :root[data-theme="light"] .composer{background:#ffffffed}
 :root[data-theme="light"] .language-select,:root[data-theme="light"] .settings-panel input,:root[data-theme="light"] .settings-panel select,:root[data-theme="light"] .settings-panel textarea{background:#f4f8f5;color:#17291f}
+
+/* Chat composer: grow naturally while keeping long drafts manageable. */
+#prompt{resize:none;max-height:130px;overflow-y:auto;}
