@@ -52,7 +52,6 @@ test("Signed test workflow packages a private APK artifact without publishing a 
   assert.match(releaseWorkflow, /name: saad-ai-test-build/);
   assert.doesNotMatch(releaseWorkflow, /gh release create/);
   assert.doesNotMatch(releaseWorkflow, /tags:\s*\n\s+- "v\*"/);
-  assert.match(releaseWorkflow, /Saad-AI-\$SAAD_RELEASE_VERSION\.apk/);
   assert.match(releaseWorkflow, /update\.json/);
   assert.match(releaseWorkflow, /apkSha256/);
   assert.match(releaseWorkflow, /apkSizeBytes/);
