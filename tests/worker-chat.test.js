@@ -131,3 +131,31 @@ test("Worker chat converts AI provider failures into a safe response", async () 
     error: "The AI service is temporarily unavailable. Please try again."
   });
 });
+
+test("Worker chat extracts PDF text before answering the user's question", async () => {
+  let received = [];
+  const ai = {
+    toMarkdown: async ({ name, blob }) => {
+      assert.equal(name, "attached-document.pdf");
+      assert.equal(blob.type, "application/pdf");
+      return { format: "markdown", data: "# Report\\nThe delivery date is Friday." };
+    },
+    run: async (_model, input) => { received = input.messages; return { response: "The delivery date is Friday." }; }
+  };
+  const response = await worker.fetch(request("/api/chat", "POST", {
+    message: "What is the delivery date?",
+    messages: [{ role: "user", content: "What is the delivery date?" }],
+    pdf: "data:application/pdf;base64,JVBERi0x"
+  }), { AI: ai });
+  assert.equal(response.status, 200);
+  assert.match(received.at(-1).content, /The delivery date is Friday/);
+  assert.deepEqual(await response.json(), { reply: "The delivery date is Friday." });
+});
+
+test("Worker chat rejects malformed PDF data", async () => {
+  const response = await worker.fetch(request("/api/chat", "POST", {
+    message: "Read this",
+    pdf: "data:text/plain;base64,AAAA"
+  }), { AI: { run: async () => assert.fail("AI must not be called") } });
+  assert.equal(response.status, 400);
+});
