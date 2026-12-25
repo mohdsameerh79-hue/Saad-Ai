@@ -18,7 +18,7 @@
         <div class="brand-mark" aria-hidden="true"><span>S</span><i></i></div>
         <div class="brand-copy"><h1>Saad <em>AI</em></h1><p>Your personal assistant</p></div>
       </div>
-      <div class="top-actions"><button id="profileOpen" class="clear-button" type="button" aria-label="Profile">👤 Profile</button><button id="settingsOpen" class="clear-button" type="button" aria-label="Settings">⚙ Settings</button><span id="connection" class="status"><i></i> Connecting</span></div>
+      <div class="top-actions"><button id="profileOpen" class="clear-button" type="button" aria-label="Profile">👤 Profile</button><button id="accountOpen" class="clear-button" type="button" aria-label="Account">Account</button><button id="settingsOpen" class="clear-button" type="button" aria-label="Settings">⚙ Settings</button><span id="connection" class="status"><i></i> Connecting</span></div>
     </header>
     <section class="welcome" aria-label="Welcome">
       <div class="welcome-orb" aria-hidden="true">✦</div>
@@ -28,6 +28,21 @@
       <div class="welcome-tags"><span>✧ Smart replies</span><span>◉ Voice ready</span><span>⌁ Private chats</span></div>
     </section>
     <section id="profilePanel" class="settings-panel profile-panel" hidden aria-label="Your profile"><div class="settings-heading"><strong>Your profile</strong><button id="profileClose" class="clear-button" type="button">Close</button></div><p class="settings-note">Your preferences are saved on this device.</p><form id="profileForm" class="profile-form"><label>Your name<input id="profileName" maxlength="40" autocomplete="name" placeholder="Name (optional)"></label><label>Preferred language<select id="profileLanguage"><option value="auto">Auto detect</option><option value="hi">Hindi</option><option value="ur">Urdu</option><option value="en">English</option><option value="hinglish">Hinglish</option></select></label><label>How will you use Saad AI?<select id="profilePurpose"><option value="general">General use</option><option value="study">Study and learning</option><option value="work">Work and business</option><option value="creative">Creative ideas</option><option value="technology">Technology</option></select></label><label>Response style<select id="profileStyle"><option value="friendly">Friendly</option><option value="professional">Professional</option><option value="simple">Simple and direct</option><option value="creative">Creative</option><option value="student">Student-friendly</option></select></label><button class="send" type="submit">Save profile</button><p id="profileStatus" class="settings-note" role="status"></p></form></section>
+
+    <section id="accountPanel" class="settings-panel account-panel" hidden aria-label="Saad AI account">
+      <div class="settings-heading"><strong>Saad AI Account</strong><button id="accountClose" class="clear-button" type="button">Close</button></div>
+      <p id="accountStatus" class="settings-note" role="status">Guest mode active. Sign in to use your account on this device.</p>
+      <div id="accountSignedOut" class="account-form">
+        <button id="googleSignIn" class="google-signin" type="button">Continue with Google</button>
+        <label id="accountNameLabel">Name (for new account)<input id="accountName" maxlength="40" autocomplete="name" placeholder="Your name"></label>
+        <label>Email address<input id="accountEmail" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label>
+        <label>Password<input id="accountPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="At least 8 characters"></label>
+        <div class="account-actions"><button id="emailSignIn" class="send" type="button">Sign in</button><button id="emailCreate" class="clear-button" type="button">Create account</button></div>
+        <button id="passwordReset" class="account-link" type="button">Forgot password?</button>
+      </div>
+      <div id="accountSignedIn" hidden class="account-signed-in"><strong id="accountDisplayName"></strong><span id="accountDisplayEmail"></span><span id="accountProvider" class="settings-note"></span><button id="accountSignOut" class="clear-button" type="button">Sign out</button></div>
+      <p class="settings-note">Guest chat remains available. Signing in does not upload or sync your saved chats.</p>
+    </section>
     <div class="history-tools">
       <div class="history-label"><span class="history-dot"></span><span>YOUR CHATS</span><small>· is device par saved</small></div>
       <div class="history-actions"><button id="newChat" type="button" class="clear-button">＋ New chat</button><button id="clearChat" type="button" class="clear-button"><span>↺</span> Clear</button></div>
