@@ -45,6 +45,7 @@ kotlin {
 }
 
 dependencies {
+    implementation("com.alphacephei:vosk-android:0.3.75")
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("androidx.credentials:credentials:1.5.0")
