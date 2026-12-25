@@ -324,7 +324,7 @@ function nativeUpdateCall(method,args=[]){
     const timer=setTimeout(()=>{
       delete window.__saadPendingUpdates[requestId];
       reject(new Error("Update server se jawab nahi mila. Dobara check karein."));
-    },60000);
+    },method==="installUpdate"?5*60*1000:60000);
     window.__saadPendingUpdates[requestId]={resolve,reject,timer};
     try{window.SaadNative[method](...args,requestId);}
     catch(error){clearTimeout(timer);delete window.__saadPendingUpdates[requestId];reject(error);}
