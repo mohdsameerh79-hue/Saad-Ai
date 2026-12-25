@@ -97,6 +97,31 @@ test("Worker chat rejects unsupported image data", async () => {
   assert.equal(response.status, 400);
 });
 
+test("Worker chat routes validated image questions to the vision model", async () => {
+  let selectedModel = "";
+  let input;
+  const response = await worker.fetch(request("/api/chat", "POST", {
+    message: "Is tasveer mein kya hai?",
+    messages: [{ role: "user", content: "Is tasveer mein kya hai?" }],
+    image: "data:image/jpeg;base64,AAAA",
+    userProfile: { language: "hi", style: "simple" }
+  }), { AI: { run: async (model, payload) => { selectedModel = model; input = payload; return { answer: "Ek billi hai." }; } } });
+  assert.equal(response.status, 200);
+  assert.equal(selectedModel, "@cf/moondream/moondream3.1-9B-A2B");
+  assert.equal(input.task, "query");
+  assert.equal(input.image, "data:image/jpeg;base64,AAAA");
+  assert.match(input.question, /Hindi/);
+  assert.deepEqual(await response.json(), { reply: "Ek billi hai." });
+});
+
+test("Worker chat rejects unsupported image data", async () => {
+  const response = await worker.fetch(request("/api/chat", "POST", {
+    message: "Describe this",
+    image: "data:text/html;base64,AAAA"
+  }), { AI: { run: async () => assert.fail("AI must not be called") } });
+  assert.equal(response.status, 400);
+});
+
 test("Worker chat converts AI provider failures into a safe response", async () => {
   const response = await worker.fetch(request("/api/chat", "POST", { message: "Hello" }), {
     AI: { run: async () => { throw new Error("private provider detail"); } }
