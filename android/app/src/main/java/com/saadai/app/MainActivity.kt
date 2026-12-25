@@ -625,17 +625,24 @@ class MainActivity : Activity() {
             "vosk-model-small-hi-0.22",
             "saad-ai-models",
             { model ->
-                hindiModel = model
                 hindiModelLoading = false
-                val shouldListen = pendingHindiListen && !isFinishing
+                if (isFinishing || isDestroyed) {
+                    pendingHindiListen = false
+                    model.close()
+                    return@unpack
+                }
+                hindiModel = model
+                val shouldListen = pendingHindiListen
                 pendingHindiListen = false
                 if (shouldListen) startHindiOfflineRecognition(model)
             },
             { error ->
                 hindiModelLoading = false
-                val shouldFallback = pendingHindiListen && !isFinishing
+                val shouldFallback = pendingHindiListen && !isFinishing && !isDestroyed
                 pendingHindiListen = false
-                Toast.makeText(this, "Offline Hindi voice load nahi hui. System voice try kar raha hoon.", Toast.LENGTH_LONG).show()
+                if (!isFinishing && !isDestroyed) {
+                    Toast.makeText(this, "Offline Hindi voice load nahi hui. System voice try kar raha hoon.", Toast.LENGTH_LONG).show()
+                }
                 if (shouldFallback) listenWithPlatformRecognizer("hi-IN")
             }
         )
@@ -657,10 +664,8 @@ class MainActivity : Activity() {
                 val active = hindiSpeechService
                 hindiSpeechService = null
                 if (active != null) {
-                    Thread({
-                        try { active.stop() } catch (_: Exception) { }
-                        try { active.shutdown() } catch (_: Exception) { }
-                    }, "SaadVoskStop").start()
+                    try { active.stop() } catch (_: Exception) { }
+                    try { active.shutdown() } catch (_: Exception) { }
                 }
                 speechResult(text.trim())
             }
@@ -746,10 +751,8 @@ class MainActivity : Activity() {
         val activeHindiService = hindiSpeechService
         hindiSpeechService = null
         if (activeHindiService != null) {
-            Thread({
-                try { activeHindiService.cancel() } catch (_: Exception) { }
-                try { activeHindiService.shutdown() } catch (_: Exception) { }
-            }, "SaadVoskPause").start()
+            try { activeHindiService.cancel() } catch (_: Exception) { }
+            try { activeHindiService.shutdown() } catch (_: Exception) { }
         }
         tts?.stop()
         super.onPause()
