@@ -31,3 +31,5 @@ printf '%s\n' 'saad-ai-vosk-hi-0.22' > "${ASSET_DIR}/uuid"
 MODEL_BYTES="$(du -sb "${ASSET_DIR}" | awk '{print $1}')"
 test "${MODEL_BYTES}" -ge 35000000
 echo "Prepared official Vosk Hindi offline model: ${MODEL_BYTES} bytes of model assets."
+echo "Bundled model file extensions:"
+find "${ASSET_DIR}" -type f -printf '%f\\n' | awk -F. 'NF > 1 { count[tolower($NF)]++ } END { for (ext in count) printf "%s %d\\n", ext, count[ext] }' | sort
