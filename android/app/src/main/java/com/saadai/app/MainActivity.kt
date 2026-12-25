@@ -36,6 +36,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import org.json.JSONObject
+import org.vosk.Model
+import org.vosk.Recognizer as VoskRecognizer
+import org.vosk.android.RecognitionListener as VoskRecognitionListener
+import org.vosk.android.SpeechService as VoskSpeechService
+import org.vosk.android.StorageService
+import android.widget.Toast
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -52,7 +58,10 @@ class MainActivity : Activity() {
     private data class PendingAppUpdate(val url: String, val sha256: String, val requestId: String)
     private var pendingAppUpdate: PendingAppUpdate? = null
     private val updatePermissionRequestCode = 704
-
+    private var hindiModel: Model? = null
+    private var hindiModelLoading = false
+    private var pendingHindiListen = false
+    private var hindiSpeechService: VoskSpeechService? = null
 
     private var pageLoaded = false
     private var pendingStartVoice = false
@@ -591,6 +600,106 @@ class MainActivity : Activity() {
     }
 
     private fun listen(language: String) {
+        if (language.lowercase(Locale.ROOT).startsWith("hi")) {
+            listenHindiOffline()
+        } else {
+            listenWithPlatformRecognizer(language)
+        }
+    }
+
+    private fun listenHindiOffline() {
+        val loadedModel = hindiModel
+        if (loadedModel != null) {
+            startHindiOfflineRecognition(loadedModel)
+            return
+        }
+        pendingHindiListen = true
+        if (hindiModelLoading) {
+            Toast.makeText(this, "Hindi offline voice taiyyar ho raha hai. Ek pal ruk kar boliye.", Toast.LENGTH_LONG).show()
+            return
+        }
+        hindiModelLoading = true
+        Toast.makeText(this, "Hindi offline voice pehli baar load ho rahi hai.", Toast.LENGTH_LONG).show()
+        StorageService.unpack(
+            this,
+            "vosk-model-small-hi-0.22",
+            "saad-ai-models",
+            { model ->
+                hindiModel = model
+                hindiModelLoading = false
+                val shouldListen = pendingHindiListen && !isFinishing
+                pendingHindiListen = false
+                if (shouldListen) startHindiOfflineRecognition(model)
+            },
+            { error ->
+                hindiModelLoading = false
+                val shouldFallback = pendingHindiListen && !isFinishing
+                pendingHindiListen = false
+                Toast.makeText(this, "Offline Hindi voice load nahi hui. System voice try kar raha hoon.", Toast.LENGTH_LONG).show()
+                if (shouldFallback) listenWithPlatformRecognizer("hi-IN")
+            }
+        )
+    }
+
+    private fun startHindiOfflineRecognition(model: Model) {
+        try {
+            recognizer?.cancel()
+            recognizer?.destroy()
+            recognizer = null
+            val service = VoskSpeechService(VoskRecognizer(model, 16000.0f), 16000.0f)
+            hindiSpeechService = service
+            var completed = false
+            var latestText = ""
+
+            fun complete(text: String) {
+                if (completed) return
+                completed = true
+                val active = hindiSpeechService
+                hindiSpeechService = null
+                if (active != null) {
+                    Thread({
+                        try { active.stop() } catch (_: Exception) { }
+                        try { active.shutdown() } catch (_: Exception) { }
+                    }, "SaadVoskStop").start()
+                }
+                speechResult(text.trim())
+            }
+
+            val listener = object : VoskRecognitionListener {
+                override fun onPartialResult(hypothesis: String) {
+                    latestText = try { JSONObject(hypothesis).optString("partial").trim() } catch (_: Exception) { latestText }
+                }
+                override fun onResult(hypothesis: String) {
+                    val text = try { JSONObject(hypothesis).optString("text").trim() } catch (_: Exception) { "" }
+                    if (text.isNotBlank()) complete(text)
+                }
+                override fun onFinalResult(hypothesis: String) {
+                    val text = try { JSONObject(hypothesis).optString("text").trim() } catch (_: Exception) { "" }
+                    complete(text.ifBlank { latestText })
+                }
+                override fun onError(exception: Exception) {
+                    complete(latestText)
+                    Toast.makeText(this@MainActivity, "Offline voice recognition mein dikkat aayi.", Toast.LENGTH_SHORT).show()
+                }
+                override fun onTimeout() {
+                    complete(latestText)
+                }
+            }
+            if (!service.startListening(listener, 30000)) {
+                hindiSpeechService = null
+                service.shutdown()
+                speechResult("")
+                return
+            }
+            Toast.makeText(this, "Offline Hindi voice on hai. Ab boliye.", Toast.LENGTH_SHORT).show()
+        } catch (_: Exception) {
+            hindiSpeechService = null
+            Toast.makeText(this, "Offline Hindi voice start nahi ho saki. System voice try karein.", Toast.LENGTH_LONG).show()
+            listenWithPlatformRecognizer("hi-IN")
+        }
+    }
+
+    private fun listenWithPlatformRecognizer(language: String) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { speechResult(""); return }
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { sr ->
@@ -630,9 +739,18 @@ class MainActivity : Activity() {
         }
     }
     override fun onPause() {
+        pendingHindiListen = false
         recognizer?.cancel()
         recognizer?.destroy()
         recognizer = null
+        val activeHindiService = hindiSpeechService
+        hindiSpeechService = null
+        if (activeHindiService != null) {
+            Thread({
+                try { activeHindiService.cancel() } catch (_: Exception) { }
+                try { activeHindiService.shutdown() } catch (_: Exception) { }
+            }, "SaadVoskPause").start()
+        }
         tts?.stop()
         super.onPause()
     }
@@ -640,6 +758,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         imageFileCallback?.onReceiveValue(null)
         imageFileCallback = null
+        hindiModel?.close()
+        hindiModel = null
         recognizer?.destroy(); tts?.stop(); tts?.shutdown(); io.shutdownNow(); web.destroy()
         super.onDestroy()
     }
