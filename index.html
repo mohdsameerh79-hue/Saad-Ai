@@ -36,7 +36,15 @@
             <div id="accountSignedIn" hidden class="account-signed-in"><strong id="accountDisplayName"></strong><span id="accountDisplayEmail"></span><span id="accountProvider" class="settings-note"></span><button id="accountSignOut" class="clear-button" type="button">Sign out</button></div>
             <p class="settings-note">Guest chat remains available. Signing in does not upload or sync your saved chats.</p>
           </section>
-      <section id="settingsPanel" class="settings-panel utility-panel" hidden aria-label="Admin settings"><div class="settings-heading"><strong>Saad AI Settings</strong><button id="settingsClose" class="clear-button" type="button">Close</button></div><p class="settings-note">Theme aur welcome text remotely update karein. Admin token zaroori hai.</p><label>Admin token<input id="adminToken" type="password" autocomplete="off" placeholder="Cloudflare admin token"></label><label>Theme<select id="adminTheme"><option value="emerald">Emerald Green</option><option value="midnight">Midnight</option><option value="light">Light</option></select></label><label>Accent colour<input id="adminAccent" type="color" value="#8ce0b2"></label><label>Assistant name<input id="adminAssistantName" maxlength="30" value="Saad AI"></label><div class="settings-actions"><button id="settingsLoad" class="clear-button" type="button">Load settings</button><button id="settingsSave" class="send" type="button">Save remotely</button></div><p id="settingsStatus" class="settings-note" role="status"></p></section>
+      <section id="settingsPanel" class="settings-panel utility-panel" hidden aria-label="Admin settings"><div class="settings-heading"><strong>Saad AI Settings</strong><button id="settingsClose" class="clear-button" type="button">Close</button></div><p class="settings-note">Theme aur welcome text remotely update karein. Admin token zaroori hai.</p>
+      <div class="app-update-card">
+        <strong>Saad AI App Update</strong>
+        <p id="appUpdateStatus" class="settings-note" role="status">Naye version ki jaanch ki ja sakti hai.</p>
+        <div class="settings-actions">
+          <button id="checkAppUpdate" class="clear-button" type="button">Check for updates</button>
+          <button id="installAppUpdate" class="send" type="button" hidden>Download &amp; install</button>
+        </div>
+      </div><label>Admin token<input id="adminToken" type="password" autocomplete="off" placeholder="Cloudflare admin token"></label><label>Theme<select id="adminTheme"><option value="emerald">Emerald Green</option><option value="midnight">Midnight</option><option value="light">Light</option></select></label><label>Accent colour<input id="adminAccent" type="color" value="#8ce0b2"></label><label>Assistant name<input id="adminAssistantName" maxlength="30" value="Saad AI"></label><div class="settings-actions"><button id="settingsLoad" class="clear-button" type="button">Load settings</button><button id="settingsSave" class="send" type="button">Save remotely</button></div><p id="settingsStatus" class="settings-note" role="status"></p></section>
     </section>
 
     <section class="welcome" aria-label="Welcome">
