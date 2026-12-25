@@ -1,86 +1,51 @@
-# Saad AI account authentication — implementation foundation
+# Saad AI Android account authentication
 
-## Product decision
+## Implemented in the Android app
 
-Authentication will be added to the existing Saad AI app. It must not replace the chat UI, app identity, logo, API endpoint, local chat history, Android wrapper, or release-signing identity.
+Saad AI includes native Firebase Authentication integration in the existing Android app. The account screen provides:
 
-The first account release will provide:
-- Google sign-in on Android using Credential Manager and Firebase Authentication.
-- Email/password sign-up, sign-in, password reset, and sign-out.
-- A small profile view (display name, email, provider, profile photo when available).
-- A guest mode so the current chat remains usable without an account.
-- Clear loading, error, and signed-in states in Hindi/Urdu/Hinglish.
+- Continue with Google using Android Credential Manager.
+- Email/password sign-in and account creation.
+- Password reset email.
+- Current account display (name, email and provider).
+- Sign-out.
+- Guest mode when Firebase is unavailable or the person does not sign in.
 
-## Existing architecture verified
+The Android bridge returns a limited set of account profile fields to the WebView. Passwords are passed directly to Firebase Authentication and are not stored in local chat history or sent to the Saad AI chat Worker.
 
-- Android application ID / namespace: `com.saadai.app`.
-- Android wrapper: Kotlin Activity + WebView; JS bridge is `SaadNative`.
-- Web UI is bundled in `android/app/src/main/assets/web/` and also exists at repository root. Both copies must stay synchronized when the UI changes.
-- Cloudflare Worker chat endpoint: `https://saad-ai-api.saad-ai-assistant-2026.workers.dev/api/chat`.
-- Chat history is currently local to the device. Do not silently upload or migrate it when adding accounts.
-- Release signing uses the existing four GitHub Actions signing secrets. Never replace or regenerate that signing key.
+The browser/PWA does not implement account sign-in and remains available in guest mode.
 
-## Authentication design
+## Build configuration
 
-### Android
+The release build workflow reads the GitHub Actions secret `SAAD_FIREBASE_ANDROID_JSON`, writes it temporarily to `android/app/google-services.json`, validates the Firebase project ID and the Android package `com.saadai.app`, then removes the file after the build. Do not commit Firebase configuration files or service-account secrets.
 
-Use Firebase Authentication with the Android Firebase SDK. Google authentication should use Android Credential Manager (not an embedded Google OAuth web popup). The native layer should return only a Firebase ID token and safe profile fields to the WebView; it must never expose refresh tokens or passwords to JavaScript.
+The Android Gradle build applies the Google Services plugin only when this configuration file is present. If Firebase is not configured in a build, the app catches the missing Firebase initialization and continues to allow guest chat.
 
-Email/password operations should be handled by Firebase Authentication. Passwords must never be written to local storage, logs, analytics, or the Saad AI Worker.
+## Firebase Console checks still required
 
-### WebView bridge
+A successful APK build only proves that the Android Firebase configuration was supplied and matched the package name. It does not prove that the live Firebase project has every sign-in provider enabled or that OAuth is configured correctly.
 
-Add narrowly scoped methods to `SaadNative`:
-- `signInWithGoogle(requestId)`
-- `signInWithEmail(email, password, requestId)`
-- `createAccount(email, password, displayName, requestId)`
-- `sendPasswordReset(email, requestId)`
-- `signOut(requestId)`
-- `getCurrentUser(requestId)`
+Before treating account sign-in as production-ready, verify in Firebase Console:
 
-Callbacks must use JSON serialization and request IDs. Validate all inputs, avoid HTML injection, and return generic user-safe errors. The bridge must not expose arbitrary native methods.
+1. Email/Password provider is enabled under Authentication → Sign-in method.
+2. Google provider is enabled.
+3. The Android app is registered as `com.saadai.app`.
+4. The existing release signing certificate SHA-1 and SHA-256 fingerprints are registered for the Android app.
+5. The Google OAuth web client ID is present in the generated Android resources.
+6. A real-device test succeeds for Google sign-in, email registration, email sign-in, password reset and sign-out.
 
-### Web UI
+Do not regenerate or replace the existing Android release keystore. Changing the signing identity can prevent install-over-existing-app updates.
 
-Add an Account panel without removing guest chat:
-- Continue with Google
-- Email sign-in / create account
-- Forgot password
-- Profile and sign out
-- Guest mode
+## Privacy boundary
 
-Keep the existing Saad AI logo, chat, voice controls, theme settings, and local history. Do not claim that an account syncs chat history until a separate, explicit, consent-based sync feature is implemented.
+- Signing in does **not** upload, migrate or sync saved chats.
+- Chat history and profile preferences remain stored locally on the device.
+- Firebase Authentication manages passwords. The app must not write passwords, refresh tokens or private credentials to browser storage, chat history, logs or the Worker.
+- No chat sync or account-specific server storage should be added without explicit opt-in, verified Firebase ID tokens, and user-visible export/delete controls.
 
-### Backend authorization
+## Known limitations
 
-Before any account-specific server feature is added, verify Firebase ID tokens server-side using a supported Firebase Admin verification path. Never trust a user ID supplied by the client. Do not add chat storage by default. If cloud sync is ever proposed, obtain clear opt-in and provide export/delete controls first.
-
-## External setup required before a real sign-in build
-
-A Firebase project is not currently configured in this repository. The following owner-controlled setup is required:
-
-1. Create or select a Firebase project.
-2. Register Android app ID `com.saadai.app`.
-3. Enable Email/Password and Google providers in Firebase Authentication.
-4. Add the existing release keystore's SHA-1 and SHA-256 fingerprints to the Firebase Android app settings. Also add the debug certificate fingerprints if debug sign-in is needed.
-5. Configure the Google OAuth consent screen and Android/Web OAuth clients as Firebase requires.
-6. Add the Firebase Android configuration to GitHub Actions as a protected repository secret (base64-encoded `google-services.json` or equivalent CI-injected configuration). Do not commit it.
-7. Add the Firebase Web app configuration and authorized domains if the browser/PWA will support account sign-in.
-
-Firebase web API keys are project identifiers, not passwords, but configuration must still be restricted appropriately. Service-account private keys, OAuth client secrets, admin tokens, passwords, and keystore material must never be placed in client code or committed.
-
-## Acceptance checklist
-
-- Guest chat works exactly as before when Firebase is not configured.
-- Google sign-in succeeds on a real Android device and survives app restarts.
-- Email sign-up, sign-in, reset, and sign-out work.
-- Invalid credentials and network errors are handled without crashing.
-- Profile values are rendered as text, not injected HTML.
-- No password, refresh token, or private credential appears in logs or browser storage.
-- Existing app ID, logo, API endpoint, local chat history, and release signing identity remain unchanged.
-- Root web assets and Android bundled web assets are identical.
-- Node tests, Android debug build, signed release build, and artifact upload all pass.
-
-## Current status
-
-Planning and repository inspection are complete. Actual provider integration is intentionally gated on Firebase project configuration and OAuth fingerprints; adding a decorative, non-working login screen is not considered completion.
+- Authentication is Android-native; browser/PWA visitors use guest mode.
+- Authentication has not been verified end-to-end on the owner's physical device in this repository's CI.
+- The sign-in providers and OAuth settings must be confirmed in Firebase Console; a green APK build is not a substitute for a real-device authentication test.
+- Account sign-in does not provide cross-device chat sync.
