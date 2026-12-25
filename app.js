@@ -308,3 +308,94 @@ document.querySelector("#settingsSave")?.addEventListener("click",async()=>{
   }catch(e){settingsStatus.textContent=e.message||"Save nahi ho saka.";}finally{button.disabled=false;}
 });
 loadRemoteSettings();
+
+/* Signed Android app updates: check official GitHub Releases, verify SHA-256, then request Android installer consent. */
+const appUpdateStatus=document.querySelector("#appUpdateStatus");
+const checkAppUpdateButton=document.querySelector("#checkAppUpdate");
+const installAppUpdateButton=document.querySelector("#installAppUpdate");
+let appUpdateAvailable=null,appUpdateRequestSequence=0;
+function nativeUpdateCall(method,args=[]){
+  if(!window.SaadNative||typeof window.SaadNative[method]!=="function"){
+    return Promise.reject(new Error("App update sirf installed Android app mein available hai."));
+  }
+  const requestId="update-"+Date.now()+"-"+(++appUpdateRequestSequence);
+  window.__saadPendingUpdates||={};
+  return new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{
+      delete window.__saadPendingUpdates[requestId];
+      reject(new Error("Update server se jawab nahi mila. Dobara check karein."));
+    },60000);
+    window.__saadPendingUpdates[requestId]={resolve,reject,timer};
+    try{window.SaadNative[method](...args,requestId);}
+    catch(error){clearTimeout(timer);delete window.__saadPendingUpdates[requestId];reject(error);}
+  });
+}
+window.__saadUpdateResult=(id,raw)=>{
+  const pending=window.__saadPendingUpdates?.[id];
+  if(!pending)return;
+  delete window.__saadPendingUpdates[id];
+  clearTimeout(pending.timer);
+  try{pending.resolve(JSON.parse(raw));}
+  catch{pending.reject(new Error("Update server ka jawab samajh nahi aaya."));}
+};
+function handleUpdateEvent(result){
+  if(!appUpdateStatus||!result||typeof result!=="object")return;
+  if(result.available&&result.apkUrl&&result.sha256){
+    appUpdateAvailable=result;
+    installAppUpdateButton.hidden=false;
+    appUpdateStatus.textContent="Naya version "+result.versionName+" available hai. "+(result.notes||"");
+    return;
+  }
+  if(result.stage==="downloading"){
+    appUpdateStatus.textContent=result.message||"Update download ho raha hai...";
+    return;
+  }
+  if(result.message)appUpdateStatus.textContent=result.message;
+  else if(result.error)appUpdateStatus.textContent=result.error;
+  if(result.ok===false&&result.error)installAppUpdateButton.hidden=!appUpdateAvailable;
+}
+window.__saadUpdateEvent=raw=>{
+  try{handleUpdateEvent(typeof raw==="string"?JSON.parse(raw):raw);}catch{}
+};
+async function checkForAppUpdate(manual=true){
+  if(!appUpdateStatus)return;
+  if(!window.SaadNative?.checkForUpdates){
+    appUpdateStatus.textContent="Update check installed Android app mein hi available hai.";
+    return;
+  }
+  checkAppUpdateButton.disabled=true;
+  if(manual)appUpdateStatus.textContent="Naya version check ho raha hai...";
+  try{
+    const result=await nativeUpdateCall("checkForUpdates");
+    if(!result.ok)throw new Error(result.error||"Update check nahi ho saka.");
+    appUpdateAvailable=result.available?result:null;
+    installAppUpdateButton.hidden=!result.available;
+    appUpdateStatus.textContent=result.available
+      ?"Naya version "+result.versionName+" available hai. "+(result.notes||"")
+      :(result.message||"Saad AI latest version par hai.");
+    try{localStorage.setItem("saad-ai-update-last-check",String(Date.now()));}catch{}
+  }catch(error){
+    appUpdateStatus.textContent=error.message||"Update check nahi ho saka.";
+  }finally{checkAppUpdateButton.disabled=false;}
+}
+checkAppUpdateButton?.addEventListener("click",()=>checkForAppUpdate(true));
+installAppUpdateButton?.addEventListener("click",async()=>{
+  if(!appUpdateAvailable)return;
+  installAppUpdateButton.disabled=true;
+  appUpdateStatus.textContent="Official APK download aur verification shuru ho rahi hai...";
+  try{
+    const result=await nativeUpdateCall("installUpdate",[appUpdateAvailable.apkUrl,appUpdateAvailable.sha256]);
+    if(!result.ok)throw new Error(result.error||"Update shuru nahi ho saka.");
+    appUpdateStatus.textContent=result.message||"Android installer open ho raha hai.";
+  }catch(error){
+    appUpdateStatus.textContent=error.message||"Update install nahi ho saka.";
+  }finally{installAppUpdateButton.disabled=false;}
+});
+document.querySelector("#settingsOpen")?.addEventListener("click",()=>checkForAppUpdate(false));
+try{
+  const last=Number(localStorage.getItem("saad-ai-update-last-check")||0);
+  if(window.SaadNative?.checkForUpdates&&Date.now()-last>6*60*60*1000){
+    setTimeout(()=>checkForAppUpdate(false),1800);
+  }
+}catch{}
+
