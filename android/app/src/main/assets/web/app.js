@@ -4,6 +4,17 @@ const CHAT_TIMEOUT_MS=90000,NATIVE_CHAT_TIMEOUT_MS=95000;
 const imageInput=document.querySelector("#imageInput"),attachImageButton=document.querySelector("#attachImage"),imagePreview=document.querySelector("#imagePreview"),pdfInput=document.querySelector("#pdfInput"),attachPdfButton=document.querySelector("#attachPdf");
 let selectedImage=null,selectedPdf=null;
 const welcomePanel=document.querySelector(".welcome"),profilePanel=document.querySelector("#profilePanel"),profileForm=document.querySelector("#profileForm");
+const utilityScreen=document.querySelector("#utilityScreen");
+function showUtilityScreen(panel){
+  if(!utilityScreen||!panel)return;
+  utilityScreen.hidden=false;
+  utilityScreen.querySelectorAll(".utility-panel").forEach(item=>{item.hidden=item!==panel;});
+  document.body.classList.add("utility-open");
+}
+function hideUtilityScreen(){
+  if(utilityScreen)utilityScreen.hidden=true;
+  document.body.classList.remove("utility-open");
+}
 let profile=loadProfile();
 let voiceEnabled=false,sessions=loadSessions(),activeChatId=sessions[0]?.id||createChatRecord().id,history=getActiveMessages();
 try{const lang=localStorage.getItem("saad-ai-speech-language");if(["hi-IN","ur-PK","en-IN"].includes(lang))speechLanguage.value=lang;}catch{}
@@ -47,8 +58,8 @@ async function refreshAccount(){
   if(!window.SaadNative?.getCurrentUser){renderAccount(null);return;}
   try{const result=await nativeAuthCall("getCurrentUser");renderAccount(result.user||null);}catch(error){renderAccount(null);accountStatus.textContent=error.message;}
 }
-document.querySelector("#accountOpen")?.addEventListener("click",()=>{accountPanel.hidden=false;refreshAccount();});
-document.querySelector("#accountClose")?.addEventListener("click",()=>{accountPanel.hidden=true;});
+document.querySelector("#accountOpen")?.addEventListener("click",()=>{showUtilityScreen(accountPanel);refreshAccount();});
+document.querySelector("#accountClose")?.addEventListener("click",hideUtilityScreen);
 async function runAccountAction(method,args,successText){
   const buttons=accountPanel.querySelectorAll("button");buttons.forEach(button=>button.disabled=true);accountStatus.textContent="Please wait...";
   try{const result=await nativeAuthCall(method,args);if(result.user)renderAccount(result.user);else if(method==="signOut")renderAccount(null);accountStatus.textContent=result.message||successText||"Done.";}
@@ -58,11 +69,13 @@ async function runAccountAction(method,args,successText){
 document.querySelector("#googleSignIn")?.addEventListener("click",()=>runAccountAction("signInWithGoogle",[],"Google sign-in successful."));
 document.querySelector("#emailSignIn")?.addEventListener("click",()=>{
   const email=document.querySelector("#accountEmail").value.trim(),password=document.querySelector("#accountPassword").value;
+  document.querySelector("#accountPassword").autocomplete="current-password";
   if(!email||!password){accountStatus.textContent="Email aur password enter karein.";return;}
   runAccountAction("signInWithEmail",[email,password],"Signed in successfully.");
 });
 document.querySelector("#emailCreate")?.addEventListener("click",()=>{
   const name=document.querySelector("#accountName").value.trim(),email=document.querySelector("#accountEmail").value.trim(),password=document.querySelector("#accountPassword").value;
+  document.querySelector("#accountPassword").autocomplete="new-password";
   if(!email||password.length<8){accountStatus.textContent="Valid email aur kam se kam 8 characters ka password enter karein.";return;}
   runAccountAction("createAccount",[email,password,name],"Account created.");
 });
@@ -88,9 +101,9 @@ function saveProfile(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profi
 function setWelcomeVisible(show){if(welcomePanel)welcomePanel.hidden=!show;}
 function updateWelcome(){const title=document.querySelector("#welcomeTitle"),message=document.querySelector("#welcomeMessage");if(!title||!message)return;const lang=profile.language==="auto"?(speechLanguage.value==="ur-PK"?"ur":speechLanguage.value==="en-IN"?"en":"hinglish"):profile.language;const copy={hi:["नमस्ते","Saad AI में आपका स्वागत है। पढ़ाई, काम, तकनीक या किसी भी सवाल पर बातचीत शुरू करें।"],ur:["خوش آمدید","Saad AI میں خوش آمدید۔ تعلیم، کام، ٹیکنالوجی یا کسی بھی موضوع پر بات شروع کریں۔"],en:["Welcome","Welcome to Saad AI. Ask questions, explore ideas, or start a conversation."],hinglish:["Hello","Saad AI mein welcome! Padhai, kaam, technology ya kisi bhi topic par baat shuru karein."]};const c=copy[lang]||copy.hinglish;title.textContent=profile.name?c[0]+", "+profile.name:c[0];const dot=document.createElement("span");dot.textContent=".";title.append(dot);const styles={friendly:"Aaram se baat shuru karein.",professional:"How may I assist you today?",simple:"Apna sawal likhein — main madad karunga.",creative:"Aaj kya naya explore karein?",student:"Aaj kya seekhna hai?"};message.textContent=c[1]+" "+styles[profile.style];}
 function syncProfileForm(){if(!profileForm)return;for(const key of ["name","language","purpose","style"])profileForm.querySelector("#profile"+key[0].toUpperCase()+key.slice(1)).value=profile[key];}
-document.querySelector("#profileOpen")?.addEventListener("click",()=>{syncProfileForm();profilePanel.hidden=false;});
-document.querySelector("#profileClose")?.addEventListener("click",()=>{profilePanel.hidden=true;});
-profileForm?.addEventListener("submit",event=>{event.preventDefault();profile={name:profileForm.querySelector("#profileName").value.trim(),language:profileForm.querySelector("#profileLanguage").value,purpose:profileForm.querySelector("#profilePurpose").value,style:profileForm.querySelector("#profileStyle").value};const saved=saveProfile();updateWelcome();document.querySelector("#profileStatus").textContent=saved?"Profile saved on this device.":"Profile could not be saved on this device.";profilePanel.hidden=true;});
+document.querySelector("#profileOpen")?.addEventListener("click",()=>{syncProfileForm();showUtilityScreen(profilePanel);});
+document.querySelector("#profileClose")?.addEventListener("click",hideUtilityScreen);
+profileForm?.addEventListener("submit",event=>{event.preventDefault();profile={name:profileForm.querySelector("#profileName").value.trim(),language:profileForm.querySelector("#profileLanguage").value,purpose:profileForm.querySelector("#profilePurpose").value,style:profileForm.querySelector("#profileStyle").value};const saved=saveProfile();updateWelcome();document.querySelector("#profileStatus").textContent=saved?"Profile saved on this device.":"Profile could not be saved on this device.";hideUtilityScreen();});
 function renderHistory(){chat.replaceChildren();history.forEach(x=>addMessage(x.role,x.text,false,null,x.attachment?.type==="pdf"?x.attachment.name:null,x.attachment?.type||null));setWelcomeVisible(history.length===0);renderChatList();}
 function updateVoiceButton(){voiceToggle.textContent=voiceEnabled?"🔊":"🔇";voiceToggle.setAttribute("aria-pressed",String(voiceEnabled));voiceToggle.title=voiceEnabled?"Voice replies on":"Voice replies off";}
 voiceToggle.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;try{localStorage.setItem("saad-ai-voice-enabled",String(voiceEnabled));}catch{}if(!voiceEnabled&&"speechSynthesis"in window)window.speechSynthesis.cancel();updateVoiceButton();});
@@ -280,8 +293,8 @@ async function loadRemoteSettings(showStatus=false) {
     if(showStatus && settingsStatus) settingsStatus.textContent="Remote settings loaded.";
   } catch(e) { if(showStatus && settingsStatus) settingsStatus.textContent=e.message||"Settings server unavailable."; }
 }
-document.querySelector("#settingsOpen")?.addEventListener("click",()=>{settingsPanel.hidden=false;loadRemoteSettings(true);});
-document.querySelector("#settingsClose")?.addEventListener("click",()=>{settingsPanel.hidden=true;});
+document.querySelector("#settingsOpen")?.addEventListener("click",()=>{showUtilityScreen(settingsPanel);loadRemoteSettings(true);});
+document.querySelector("#settingsClose")?.addEventListener("click",hideUtilityScreen);
 document.querySelector("#settingsLoad")?.addEventListener("click",()=>loadRemoteSettings(true));
 document.querySelector("#settingsSave")?.addEventListener("click",async()=>{
   const token=document.querySelector("#adminToken").value.trim();
