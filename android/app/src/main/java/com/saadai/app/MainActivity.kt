@@ -41,7 +41,7 @@ class MainActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
-            settings.allowContentAccess = false
+            settings.allowContentAccess = true
             webChromeClient = object : WebChromeClient() {
                 override fun onShowFileChooser(
                     webView: WebView?,
@@ -52,7 +52,7 @@ class MainActivity : Activity() {
                     imageFileCallback = filePathCallback
                     val chooser = fileChooserParams?.createIntent() ?: return false
                     return try {
-                        startActivityForResult(chooser, 702)
+                        this@MainActivity.startActivityForResult(chooser, 702)
                         true
                     } catch (_: Exception) {
                         imageFileCallback?.onReceiveValue(null)
