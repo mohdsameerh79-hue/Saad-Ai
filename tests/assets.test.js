@@ -21,5 +21,5 @@ test("PWA and Android bundled web assets stay byte-for-byte identical", async ()
 const androidGradle = await readFile(new URL("../android/app/build.gradle.kts", import.meta.url), "utf8");
 test("Android release version advances for the 1.4.1 update-reliability release", () => {
   assert.match(androidGradle, /versionCode = 8/);
-  assert.match(androidGradle, /versionName = "1.4.0"/);
+  assert.match(androidGradle, /versionName = "1.4.1"/);
 });
