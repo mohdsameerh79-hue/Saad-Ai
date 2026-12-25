@@ -45,10 +45,13 @@ test("Android installer keeps system confirmation and requests permission only f
   assert.match(receiver, /PackageInstaller\.STATUS_SUCCESS/);
 });
 
-test("Official release workflow publishes a direct APK and update manifest on version bumps or tags", () => {
-  assert.match(releaseWorkflow, /tags:\s*\n\s+- "v\*"/);
-  assert.doesNotMatch(releaseWorkflow, /pull_request:/);
-  assert.match(releaseWorkflow, /gh release create/);
+test("Signed test workflow packages a private APK artifact without publishing a public release", () => {
+  assert.match(releaseWorkflow, /workflow_dispatch:/);
+  assert.match(releaseWorkflow, /export SAAD_ANDROID_KEYSTORE_PATH=/);
+  assert.match(releaseWorkflow, /actions\/upload-artifact@v4/);
+  assert.match(releaseWorkflow, /name: saad-ai-test-build/);
+  assert.doesNotMatch(releaseWorkflow, /gh release create/);
+  assert.doesNotMatch(releaseWorkflow, /tags:\s*\n\s+- "v\*"/);
   assert.match(releaseWorkflow, /Saad-AI-\$SAAD_RELEASE_VERSION\.apk/);
   assert.match(releaseWorkflow, /update\.json/);
   assert.match(releaseWorkflow, /apkSha256/);
