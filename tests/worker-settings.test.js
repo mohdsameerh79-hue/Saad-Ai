@@ -21,6 +21,8 @@ test("settings GET returns safe defaults when KV has no saved value", async () =
   const data = await response.json();
   assert.equal(data.settings.theme, "emerald");
   assert.equal(data.settings.assistantName, "Saad AI");
+  assert.equal(data.settings.welcomeTitle, "Welcome");
+  assert.match(data.settings.welcomeText, /Welcome to Saad AI/);
 });
 
 test("settings GET merges saved values over defaults", async () => {
@@ -31,7 +33,7 @@ test("settings GET merges saved values over defaults", async () => {
   const data = await response.json();
   assert.equal(data.settings.theme, "midnight");
   assert.equal(data.settings.assistantName, "Saad");
-  assert.equal(data.settings.welcomeTitle, "Assalamualaikum");
+  assert.equal(data.settings.welcomeTitle, "Welcome");
 });
 
 test("settings POST rejects requests without configured storage", async () => {
