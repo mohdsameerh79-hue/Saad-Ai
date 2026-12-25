@@ -126,9 +126,19 @@ function appendInlineMarkdown(parent,source){
   if(cursor<text.length)parent.append(document.createTextNode(text.slice(cursor)));
 }
 async function copyAssistantText(text,button){
-  if(!navigator.clipboard?.writeText){hint.textContent="Is device par clipboard copy available nahi hai.";return;}
-  try{await navigator.clipboard.writeText(String(text??""));button.textContent="Copied";button.setAttribute("aria-label","Copied");}
-  catch{hint.textContent="Copy nahi ho saka. Text ko select karke copy karein.";}
+  const value=String(text??"");
+  try{
+    if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);
+    else if(window.SaadNative?.copyText)window.SaadNative.copyText(value);
+    else throw new Error("Clipboard unavailable");
+    button.textContent="Copied";button.setAttribute("aria-label","Copied");
+  }catch{
+    if(window.SaadNative?.copyText){
+      try{window.SaadNative.copyText(value);button.textContent="Copied";button.setAttribute("aria-label","Copied");return;}
+      catch{}
+    }
+    hint.textContent="Copy nahi ho saka. Text ko select karke copy karein.";
+  }
 }
 function renderAssistantMarkdown(container,source){
   if(!container)return;
