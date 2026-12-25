@@ -1,4 +1,4 @@
-const CACHE_NAME = "saad-ai-shell-v9";
+const CACHE_NAME = "saad-ai-shell-v10";
 const APP_FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./logo.svg"];
 
 self.addEventListener("install", (event) => {

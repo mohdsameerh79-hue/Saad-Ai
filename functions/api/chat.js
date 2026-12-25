@@ -1,5 +1,6 @@
 const MAX_MESSAGE_LENGTH = 4000;
-const MAX_BODY_LENGTH = 32000;
+const MAX_BODY_LENGTH = 1650000;
+const VISION_MODEL = "@cf/moondream/moondream3.1-9B-A2B";
 const MAX_CONTEXT_MESSAGES = 7;
 const DEFAULT_MODEL = "@cf/openai/gpt-oss-20b";
 
@@ -53,6 +54,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const message = body.message.trim();
+  const image=body.image;if(image!==undefined&&(typeof image!=="string"||image.length>1500000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)))return json({error:"Image format is invalid or the compressed image is too large."},400);
   if (!message) return json({ error: "Message cannot be empty." }, 400);
   if (message.length > MAX_MESSAGE_LENGTH) {
     return json({ error: `Message must be ${MAX_MESSAGE_LENGTH} characters or fewer.` }, 413);
@@ -92,11 +94,19 @@ export async function onRequestPost({ request, env }) {
     : "";
 
   try {
-    const result = await env.AI.run(env.SAAD_AI_MODEL || DEFAULT_MODEL, {
-      messages: [{ role: "system", content: SYSTEM_PROMPT + profileContext }, ...conversation],
-      max_tokens: 700
-    });
-    const reply = typeof result?.response === "string" ? result.response.trim() : "";
+    let result;
+    if (image) {
+      const languageName = ({ hi: "Hindi", ur: "Urdu", en: "English", hinglish: "Hinglish" })[profileLanguage] || "the language used by the user";
+      const recent = conversation.slice(0, -1).slice(-4).map(item => item.role + ": " + item.content.slice(0, 500)).join("\n");
+      const question = [message, "Answer in " + languageName + ". Response style: " + profileStyle + ".", recent ? "Recent conversation context:\n" + recent : ""].filter(Boolean).join("\n\n").slice(0, 8000);
+      result = await env.AI.run(VISION_MODEL, { task: "query", image, question, reasoning: false, max_tokens: 600 });
+    } else {
+      result = await env.AI.run(env.SAAD_AI_MODEL || DEFAULT_MODEL, {
+        messages: [{ role: "system", content: SYSTEM_PROMPT + profileContext }, ...conversation],
+        max_tokens: 700
+      });
+    }
+    const reply = (typeof result?.answer === "string" ? result.answer : typeof result?.response === "string" ? result.response : "").trim();
     if (!reply) return json({ error: "The AI provider returned an empty response." }, 502);
     return json({ reply });
   } catch {

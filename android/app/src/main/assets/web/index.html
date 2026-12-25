@@ -38,6 +38,7 @@
     <form id="composer" class="composer">
       <label class="sr-only" for="prompt">Apna message likhein</label>
       <div class="composer-field"><span class="compose-spark">✧</span><textarea id="prompt" rows="1" maxlength="4000" placeholder="Yahan apna message likhein..." required></textarea></div>
+      <div id="imagePreview" class="image-preview" hidden></div>
       <div class="composer-tools">
         <label class="sr-only" for="speechLanguage">Voice language</label>
         <select id="speechLanguage" class="language-select" aria-label="Voice language">
@@ -45,13 +46,14 @@
           <option value="ur-PK">اردو</option>
           <option value="en-IN">English</option>
         </select>
+        <button id="attachImage" class="icon-button attach-button" type="button" aria-label="Attach image" title="Attach an image">＋</button><input id="imageInput" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Choose an image">
         <button id="voiceToggle" class="icon-button voice-toggle" type="button" aria-pressed="false" title="Voice replies off" aria-label="Toggle voice replies">◖))</button>
         <button id="mic" class="icon-button mic-button" type="button" aria-label="Voice input" title="Voice input">🎙</button>
         <button class="send" type="submit"><span>Send</span><b>➤</b></button>
       </div>
     </form>
     <p id="hint" class="hint">🎙 Voice input ke liye microphone permission zaroori hai.</p>
-    <div class="privacy-note"><span>◇</span> Chat history is saved on this device. Messages are sent to the AI server for replies; chat history is not saved on the server.</div>
+    <div class="privacy-note"><span>◇</span> Chat history is saved on this device. Text chat history is saved on this device. Attached images are temporary and sent to the AI server for analysis; they are not saved in chat history or on the server.</div>
     <footer><span class="footer-mark">S</span> SAAD AI <i>·</i> MADE TO HELP</footer>
   </main>
   <script src="./app.js" defer></script>

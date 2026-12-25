@@ -12,6 +12,8 @@ import android.speech.tts.TextToSpeech
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -24,6 +26,7 @@ class MainActivity : Activity() {
     private var tts: TextToSpeech? = null
     private val io = Executors.newSingleThreadExecutor()
     private var pendingLanguage = "hi-IN"
+    private var imageFileCallback: ValueCallback<Array<android.net.Uri>>? = null
 
     private var pageLoaded = false
     private var pendingStartVoice = false
@@ -38,7 +41,26 @@ class MainActivity : Activity() {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
-            settings.allowContentAccess = false
+            settings.allowContentAccess = true
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(
+                    webView: WebView?,
+                    filePathCallback: ValueCallback<Array<android.net.Uri>>?,
+                    fileChooserParams: FileChooserParams?
+                ): Boolean {
+                    imageFileCallback?.onReceiveValue(null)
+                    imageFileCallback = filePathCallback
+                    val chooser = fileChooserParams?.createIntent() ?: return false
+                    return try {
+                        this@MainActivity.startActivityForResult(chooser, 702)
+                        true
+                    } catch (_: Exception) {
+                        imageFileCallback?.onReceiveValue(null)
+                        imageFileCallback = null
+                        false
+                    }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                     return url == null || !isBundledAssetUrl(url)
@@ -129,6 +151,18 @@ class MainActivity : Activity() {
         }
     }
 
+    @Deprecated("Deprecated in Android API; retained for WebView file chooser compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == 702) {
+            imageFileCallback?.onReceiveValue(
+                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            )
+            imageFileCallback = null
+            return
+        }
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     private fun listen(language: String) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) { speechResult(""); return }
         recognizer?.destroy()
@@ -177,6 +211,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        imageFileCallback?.onReceiveValue(null)
+        imageFileCallback = null
         recognizer?.destroy(); tts?.stop(); tts?.shutdown(); io.shutdownNow(); web.destroy()
         super.onDestroy()
     }
