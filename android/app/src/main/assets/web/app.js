@@ -39,14 +39,144 @@ function updateVoiceButton(){voiceToggle.textContent=voiceEnabled?"🔊":"🔇";
 voiceToggle.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;try{localStorage.setItem("saad-ai-voice-enabled",String(voiceEnabled));}catch{}if(!voiceEnabled&&"speechSynthesis"in window)window.speechSynthesis.cancel();updateVoiceButton();});
 clearButton.addEventListener("click",()=>{if(history.length&&!window.confirm("Is conversation ko clear kar dein?"))return;history=[];const current=sessions.find(x=>x.id===activeChatId);if(current){current.title="New chat";current.messages=[];}saveHistory();renderHistory();setWelcomeVisible(true);hint.textContent="Current chat clear kar di gayi.";});
 document.querySelector("#newChat")?.addEventListener("click",startNewChat);
-function addMessage(role,text,persist=true,imageData=null,pdfName=null,attachmentType=null){const article=document.createElement("article");article.className=`message ${role}`;const sender=document.createElement("span");sender.className="sender";sender.textContent=role==="user"?"Aap":"Saad AI";const body=document.createElement("p");body.textContent=text;article.append(sender,body);if(imageData){const image=document.createElement("img");image.className="message-attachment";image.src=imageData;image.alt="Image attached to this message";image.loading="lazy";article.append(image);}else if(pdfName||attachmentType==="pdf"||attachmentType==="image"){const note=document.createElement("div");note.className="file-attachment-note";note.textContent=pdfName?"📄 PDF attached: "+pdfName:attachmentType==="pdf"?"📄 PDF attached (not stored)": "📷 Image attached (not stored)";article.append(note);}chat.append(article);chat.scrollTop=chat.scrollHeight;if(persist){history.push({role,text,attachment:imageData?{type:"image"}:pdfName?{type:"pdf",name:pdfName}:undefined});history=history.slice(-MAX_HISTORY_MESSAGES);saveHistory();}return article;}
+
+function parseMarkdownBlocks(source){
+  const lines=String(source??"").replace(/\r\n?/g,"\n").split("\n");
+  const blocks=[];
+  const fence=/^\s{0,3}\x60\x60\x60([\w+-]*)\s*$/;
+  const heading=/^\s{0,3}(#{1,4})\s+(.+)$/;
+  const quote=/^\s{0,3}>\s?(.*)$/;
+  const list=/^\s{0,3}([-*+]|\d+[.)])\s+(.+)$/;
+  const separator=/^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/;
+  const cells=line=>line.trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim());
+  const isSpecial=i=>fence.test(lines[i])||heading.test(lines[i])||quote.test(lines[i])||list.test(lines[i])||(lines[i].includes("|")&&lines[i+1]&&separator.test(lines[i+1]));
+  for(let i=0;i<lines.length;){
+    const line=lines[i];
+    if(!line.trim()){i++;continue;}
+    const codeStart=fence.exec(line);
+    if(codeStart){
+      const language=codeStart[1].slice(0,24);
+      i++;
+      const code=[];
+      while(i<lines.length&&!fence.test(lines[i]))code.push(lines[i++]);
+      if(i<lines.length)i++;
+      blocks.push({type:"code",language,content:code.join("\n")});
+      continue;
+    }
+    const h=heading.exec(line);
+    if(h){blocks.push({type:"heading",level:h[1].length,text:h[2]});i++;continue;}
+    const q=quote.exec(line);
+    if(q){
+      const content=[];
+      while(i<lines.length){const m=quote.exec(lines[i]);if(!m)break;content.push(m[1]);i++;}
+      blocks.push({type:"quote",text:content.join("\n")});
+      continue;
+    }
+    const item=list.exec(line);
+    if(item){
+      const ordered=/^\d/.test(item[1]);
+      const items=[];
+      while(i<lines.length){const m=list.exec(lines[i]);if(!m||/^\d/.test(m[1])!==ordered)break;items.push(m[2]);i++;}
+      blocks.push({type:"list",ordered,items});
+      continue;
+    }
+    if(line.includes("|")&&lines[i+1]&&separator.test(lines[i+1])){
+      const headers=cells(line);
+      i+=2;
+      const rows=[];
+      while(i<lines.length&&lines[i].trim()&&lines[i].includes("|")){rows.push(cells(lines[i]));i++;}
+      blocks.push({type:"table",headers,rows});
+      continue;
+    }
+    const paragraph=[line.trim()];
+    i++;
+    while(i<lines.length&&lines[i].trim()&&!isSpecial(i))paragraph.push(lines[i++].trim());
+    blocks.push({type:"paragraph",text:paragraph.join(" ")});
+  }
+  return blocks;
+}
+function appendInlineMarkdown(parent,source){
+  const text=String(source??"");
+  const pattern=/(\[[^\]]+\]\(https?:\/\/[^)\s]+\)|\*\*[^*\n]+\*\*|__[^_\n]+__|\x60[^\x60\n]+\x60|\*[^*\n]+\*|_[^_\n]+_)/g;
+  let cursor=0,match;
+  while((match=pattern.exec(text))){
+    if(match.index>cursor)parent.append(document.createTextNode(text.slice(cursor,match.index)));
+    const token=match[0];
+    const link=/^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(token);
+    if(link){
+      try{
+        const url=new URL(link[2]);
+        if(url.protocol==="https:"||url.protocol==="http:"){
+          const anchor=document.createElement("a");
+          anchor.textContent=link[1];anchor.href=url.href;anchor.target="_blank";anchor.rel="noopener noreferrer";
+          parent.append(anchor);
+        }else parent.append(document.createTextNode(token));
+      }catch{parent.append(document.createTextNode(token));}
+    }else{
+      let tag="",value=token;
+      if(token.startsWith("**")||token.startsWith("__")){tag="strong";value=token.slice(2,-2);}
+      else if(token.startsWith("\x60")){tag="code";value=token.slice(1,-1);}
+      else if(token.startsWith("*")||token.startsWith("_")){tag="em";value=token.slice(1,-1);}
+      const node=document.createElement(tag||"span");
+      node.textContent=value;
+      parent.append(node);
+    }
+    cursor=pattern.lastIndex;
+  }
+  if(cursor<text.length)parent.append(document.createTextNode(text.slice(cursor)));
+}
+async function copyAssistantText(text,button){
+  if(!navigator.clipboard?.writeText){hint.textContent="Is device par clipboard copy available nahi hai.";return;}
+  try{await navigator.clipboard.writeText(String(text??""));button.textContent="Copied";button.setAttribute("aria-label","Copied");}
+  catch{hint.textContent="Copy nahi ho saka. Text ko select karke copy karein.";}
+}
+function renderAssistantMarkdown(container,source){
+  if(!container)return;
+  container.replaceChildren();
+  for(const block of parseMarkdownBlocks(source)){
+    if(block.type==="code"){
+      const wrapper=document.createElement("section");wrapper.className="markdown-code";
+      const header=document.createElement("div");header.className="markdown-code-header";
+      const language=document.createElement("span");language.textContent=block.language||"Code";
+      const button=document.createElement("button");button.type="button";button.className="markdown-copy";button.textContent="Copy";
+      button.addEventListener("click",()=>copyAssistantText(block.content,button));
+      header.append(language,button);
+      const pre=document.createElement("pre"),code=document.createElement("code");code.textContent=block.content;pre.append(code);
+      wrapper.append(header,pre);container.append(wrapper);
+    }else if(block.type==="heading"){
+      const node=document.createElement("h"+Math.min(4,block.level));appendInlineMarkdown(node,block.text);container.append(node);
+    }else if(block.type==="list"){
+      const node=document.createElement(block.ordered?"ol":"ul");
+      for(const value of block.items){const item=document.createElement("li");appendInlineMarkdown(item,value);node.append(item);}
+      container.append(node);
+    }else if(block.type==="quote"){
+      const node=document.createElement("blockquote");appendInlineMarkdown(node,block.text);container.append(node);
+    }else if(block.type==="table"){
+      const wrap=document.createElement("div");wrap.className="markdown-table-wrap";
+      const table=document.createElement("table"),thead=document.createElement("thead"),headRow=document.createElement("tr");
+      for(const value of block.headers){const cell=document.createElement("th");appendInlineMarkdown(cell,value);headRow.append(cell);}
+      thead.append(headRow);table.append(thead);
+      const tbody=document.createElement("tbody");
+      for(const row of block.rows){const tr=document.createElement("tr");for(let i=0;i<block.headers.length;i++){const cell=document.createElement("td");appendInlineMarkdown(cell,row[i]||"");tr.append(cell);}tbody.append(tr);}
+      table.append(tbody);wrap.append(table);container.append(wrap);
+    }else{
+      const node=document.createElement("p");appendInlineMarkdown(node,block.text);container.append(node);
+    }
+  }
+}
+function updateAssistantMessage(article,text){
+  const body=article?.querySelector(".message-content");
+  if(body)renderAssistantMarkdown(body,text);
+}
+
+function addMessage(role,text,persist=true,imageData=null,pdfName=null,attachmentType=null){const article=document.createElement("article");article.className=`message ${role}`;const head=document.createElement("div");head.className="message-head";const sender=document.createElement("span");sender.className="sender";sender.textContent=role==="user"?"Aap":"Saad AI";head.append(sender);if(role==="assistant"){const copy=document.createElement("button");copy.type="button";copy.className="message-copy";copy.textContent="Copy";copy.setAttribute("aria-label","Copy assistant response");copy.addEventListener("click",()=>copyAssistantText(text,copy));head.append(copy);}const body=document.createElement("div");body.className="message-content";if(role==="assistant")renderAssistantMarkdown(body,text);else body.textContent=text;article.append(head,body);if(imageData){const image=document.createElement("img");image.className="message-attachment";image.src=imageData;image.alt="Image attached to this message";image.loading="lazy";article.append(image);}else if(pdfName||attachmentType==="pdf"||attachmentType==="image"){const note=document.createElement("div");note.className="file-attachment-note";note.textContent=pdfName?"📄 PDF attached: "+pdfName:attachmentType==="pdf"?"📄 PDF attached (not stored)": "📷 Image attached (not stored)";article.append(note);}chat.append(article);chat.scrollTop=chat.scrollHeight;if(persist){history.push({role,text,attachment:imageData?{type:"image"}:pdfName?{type:"pdf",name:pdfName}:undefined});history=history.slice(-MAX_HISTORY_MESSAGES);saveHistory();}return article;}
 function offlineReply(input){const s=input.toLowerCase();if(/salam|assalam|السلام/.test(s))return"Wa alaikum assalam! Sab khairiyat? Bataiye, main kis kaam mein madad karun?";if(/hello|hi|kaise ho|kaisa hai/.test(s))return"Main taiyar hoon. Aap bataiye, kya karna hai?";return"Aap abhi offline hain. Internet aane par main AI server se jawab de sakunga.";}
 window.__saadNativeChatResult=(id,raw)=>{const resolve=window.__saadPendingChats?.[id];if(!resolve)return;try{const data=JSON.parse(raw);resolve(data.reply||data.error||"AI server se jawab nahi mila.");}catch{resolve("AI server se sahi jawab nahi mila.");}};
 async function getReply(message,imageData=null,pdfData=null){const messages=history.slice(-7).map(({role,text})=>({role,content:text}));if(!navigator.onLine)return imageData||pdfData?"File samajhne ke liye internet connection zaroori hai.":offlineReply(message);const payload={message,language:profile.language||"auto",messages,userProfile:profile,...(imageData?{image:imageData}:{}),...(pdfData?{pdf:pdfData}:{})};if(window.SaadNative?.sendChat)return new Promise(resolve=>{const id=`saad-${Date.now()}-${Math.random().toString(36).slice(2)}`;window.__saadPendingChats||={};let settled=false;const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);delete window.__saadPendingChats[id];resolve(value);};const timer=setTimeout(()=>finish("AI server se jawab aane mein zyada samay lag gaya. Internet check karke dobara koshish karein."),NATIVE_CHAT_TIMEOUT_MS);window.__saadPendingChats[id]=value=>finish(value);try{window.SaadNative.sendChat(JSON.stringify(payload),id);}catch{finish("Android chat connection start nahi ho saka. Dobara koshish karein.");}});const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),CHAT_TIMEOUT_MS);try{const r=await fetch(API_ENDPOINT,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload),signal:controller.signal});const d=await r.json().catch(()=>({}));if(!r.ok)return d.error||"AI server abhi jawab nahi de raha.";return typeof d.reply==="string"&&d.reply.trim()?d.reply.trim():"AI server se sahi jawab nahi mila.";}catch(error){return error?.name==="AbortError"?"AI server ka jawab timeout ho gaya. Dobara koshish karein.":"AI server se connection nahi ho saka. Internet check karein.";}finally{clearTimeout(timer);}}
 function speak(text){if(!voiceEnabled)return;if(window.SaadNative?.speak){window.SaadNative.speak(text,speechLanguage.value);return;}if(!("speechSynthesis"in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=speechLanguage.value;u.rate=.96;window.speechSynthesis.speak(u);}
 promptInput.addEventListener("input",()=>{promptInput.style.height="auto";promptInput.style.height=Math.min(promptInput.scrollHeight,130)+"px";});
 promptInput.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){event.preventDefault();form.requestSubmit();}});
-form.addEventListener("submit",async e=>{e.preventDefault();const message=promptInput.value.trim();if(!message||sendButton.disabled)return;if(message.length>MAX_MESSAGE_LENGTH){hint.textContent="Message 4000 characters se chhota rakhein.";return;}const replyChatId=activeChatId;const imageData=selectedImage?.dataUrl||null;const pdfData=selectedPdf?.dataUrl||null;const pdfName=selectedPdf?.name||null;addMessage("user",message,true,imageData,pdfName);selectedImage=null;selectedPdf=null;imageInput.value="";pdfInput.value="";renderImagePreview();setWelcomeVisible(false);profilePanel.hidden=true;promptInput.value="";promptInput.style.height="auto";sendButton.disabled=true;const pending=addMessage("assistant","Ek pal...",false);try{const reply=await getReply(message,imageData,pdfData);const target=sessions.find(x=>x.id===replyChatId);if(target){target.messages.push({role:"assistant",text:reply});target.messages=cleanMessages(target.messages);target.updatedAt=Date.now();if(target.id===activeChatId){pending.querySelector("p").textContent=reply;history=target.messages.slice();saveHistory();}else{try{localStorage.setItem(CHATS_KEY,JSON.stringify(sessions));}catch{}}}else if(replyChatId===activeChatId){pending.querySelector("p").textContent=reply;}if(replyChatId===activeChatId)speak(reply);}catch{if(replyChatId===activeChatId)pending.querySelector("p").textContent="Kuchh gadbad hui. Dobara koshish karein.";}finally{sendButton.disabled=false;promptInput.focus();}});
+form.addEventListener("submit",async e=>{e.preventDefault();const message=promptInput.value.trim();if(!message||sendButton.disabled)return;if(message.length>MAX_MESSAGE_LENGTH){hint.textContent="Message 4000 characters se chhota rakhein.";return;}const replyChatId=activeChatId;const imageData=selectedImage?.dataUrl||null;const pdfData=selectedPdf?.dataUrl||null;const pdfName=selectedPdf?.name||null;addMessage("user",message,true,imageData,pdfName);selectedImage=null;selectedPdf=null;imageInput.value="";pdfInput.value="";renderImagePreview();setWelcomeVisible(false);profilePanel.hidden=true;promptInput.value="";promptInput.style.height="auto";sendButton.disabled=true;const pending=addMessage("assistant","Ek pal...",false);try{const reply=await getReply(message,imageData,pdfData);const target=sessions.find(x=>x.id===replyChatId);if(target){target.messages.push({role:"assistant",text:reply});target.messages=cleanMessages(target.messages);target.updatedAt=Date.now();if(target.id===activeChatId){updateAssistantMessage(pending,reply);history=target.messages.slice();saveHistory();}else{try{localStorage.setItem(CHATS_KEY,JSON.stringify(sessions));}catch{}}}else if(replyChatId===activeChatId){updateAssistantMessage(pending,reply);}if(replyChatId===activeChatId)speak(reply);}catch{if(replyChatId===activeChatId)updateAssistantMessage(pending,"Kuchh gadbad hui. Dobara koshish karein.");}finally{sendButton.disabled=false;promptInput.focus();}});
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(window.SaadNative?.startListening){micButton.addEventListener("click",()=>window.SaadNative.startListening(speechLanguage.value));window.__saadNativeSpeechResult=text=>{if(!text){hint.textContent="Voice input nahi mil saka. Dobara koshish karein.";return;}promptInput.value=text;hint.textContent="Voice message text mein badal gaya.";promptInput.focus();};}
 else if(SpeechRecognition){const rec=new SpeechRecognition();rec.lang=speechLanguage.value;rec.interimResults=false;rec.maxAlternatives=1;speechLanguage.addEventListener("change",()=>rec.lang=speechLanguage.value);micButton.addEventListener("click",()=>{try{rec.start();hint.textContent="Sun raha hoon...";}catch{hint.textContent="Voice input start nahi hua.";}});rec.addEventListener("result",e=>{promptInput.value=e.results[0][0].transcript;hint.textContent="Voice message text mein badal gaya.";});rec.addEventListener("error",()=>hint.textContent="Microphone permission check karein.");}
