@@ -22,7 +22,7 @@ test("account profile values are rendered as text rather than injected HTML", ()
   const end = app.indexOf("\ndocument.querySelector(\"#accountOpen\")", start);
   assert.notEqual(start, -1);
   const renderer = app.slice(start, end);
-  assert.match(renderer, /accountDisplayName\").textContent/);
-  assert.match(renderer, /accountDisplayEmail\").textContent/);
+  assert.ok(renderer.includes('document.querySelector("#accountDisplayName").textContent'));
+  assert.ok(renderer.includes('document.querySelector("#accountDisplayEmail").textContent'));
   assert.doesNotMatch(renderer, /\.innerHTML\s*=/);
 });
