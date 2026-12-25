@@ -44,6 +44,8 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Prepare bundled offline Hindi speech model
+        run: bash android/scripts/prepare-hindi-model.sh
       - name: Build signed release APK
         run: |
           printf '%s' "$SAAD_ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/saad-ai-release.jks"
@@ -53,6 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           APK="android/app/build/outputs/apk/release/app-release.apk"
+          test "$(stat -c%s "$APK")" -ge 52428800
           APKSIGNER="$ANDROID_HOME/build-tools/35.0.0/apksigner"
           AAPT="$ANDROID_HOME/build-tools/35.0.0/aapt"
           "$APKSIGNER" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
