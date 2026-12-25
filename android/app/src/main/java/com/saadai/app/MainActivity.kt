@@ -221,8 +221,12 @@ class MainActivity : Activity() {
                     val archive = packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
                         ?: throw IllegalStateException("Downloaded APK valid nahi hai.")
                     require(archive.packageName == packageName) { "Yeh Saad AI ka official update package nahi hai." }
-                    @Suppress("DEPRECATION")
-                    val archiveVersion = archive.longVersionCode
+                    val archiveVersion = if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        archive.longVersionCode
+                    } else {
+                        @Suppress("DEPRECATION")
+                        archive.versionCode.toLong()
+                    }
                     require(archiveVersion > BuildConfig.VERSION_CODE.toLong()) { "Yeh version current app se naya nahi hai." }
 
                     val installer = packageManager.packageInstaller
