@@ -28,6 +28,12 @@ test("Native updater only checks official Saad AI releases and verifies APK SHA-
   assert.match(kotlin, /actualSha\.equals\(update\.sha256, ignoreCase = true\)/);
   assert.match(kotlin, /archive\.packageName == packageName/);
   assert.match(kotlin, /archiveVersion > BuildConfig\.VERSION_CODE/);
+  assert.match(kotlin, /val maxApkBytes = 200L \* 1024L \* 1024L/);
+  assert.match(kotlin, /update\.expectedSizeBytes/);
+  assert.match(kotlin, /signingCertificateSha256\(installedPackageInfo\(\)\)/);
+  assert.match(kotlin, /signingCertificateSha256\(archive\)/);
+  assert.match(js, /appUpdateAvailable\.signingCertSha256/);
+  assert.match(js, /appUpdateAvailable\.apkSizeBytes/);
 });
 
 test("Android installer keeps system confirmation and requests permission only for user-approved update", () => {
@@ -39,18 +45,20 @@ test("Android installer keeps system confirmation and requests permission only f
   assert.match(receiver, /PackageInstaller\.STATUS_SUCCESS/);
 });
 
-test("Official release workflow publishes a direct APK plus update manifest from version tags only", () => {
+test("Official release workflow publishes a direct APK and update manifest on version bumps or tags", () => {
   assert.match(releaseWorkflow, /tags:\s*\n\s+- "v\*"/);
   assert.doesNotMatch(releaseWorkflow, /pull_request:/);
   assert.match(releaseWorkflow, /gh release create/);
   assert.match(releaseWorkflow, /Saad-AI-\$SAAD_RELEASE_VERSION\.apk/);
   assert.match(releaseWorkflow, /update\.json/);
   assert.match(releaseWorkflow, /apkSha256/);
+  assert.match(releaseWorkflow, /apkSizeBytes/);
+  assert.match(releaseWorkflow, /signingCertSha256/);
   assert.match(releaseWorkflow, /99F2FCC533A49E728F3DABFB201ED936D9D6E7ACEDD0FA4B7B13D6C35F6BF04F/);
 });
 
 test("Updater release advances app identity without changing its package name", () => {
   assert.match(gradle, /applicationId = "com\.saadai\.app"/);
-  assert.match(gradle, /versionCode = 7/);
+  assert.match(gradle, /versionCode = 8/);
   assert.match(gradle, /versionName = "1\.4\.0"/);
 });
