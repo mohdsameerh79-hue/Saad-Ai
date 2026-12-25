@@ -34,6 +34,9 @@ android {
             if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
         }
     }
+    androidResources {
+        noCompress += listOf("fst", "mdl", "mat", "int", "conf", "txt", "uuid", "arpa")
+    }
     buildFeatures { buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
