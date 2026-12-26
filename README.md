@@ -2,7 +2,7 @@
 
 Saad AI is a mobile-first assistant for Hindi, Urdu, Hinglish and English. It includes a browser-based chat experience and an Android app built around a WebView.
 
-**Current Android app:** 1.4.2 (versionCode 9), package `com.saadai.app`.
+**Current Android app:** 1.4.3 (versionCode 10), package `com.saadai.app`.
 
 **Founder & creator:** Sameer. Saad AI runs on its configured Cloudflare Workers AI backend; it is not a ChatGPT client or a ChatGPT-owned product.
 
@@ -17,8 +17,8 @@ Saad AI is a mobile-first assistant for Hindi, Urdu, Hinglish and English. It in
 - **Quick voice launch:** Android provides a Quick Settings tile that opens Saad AI and starts listening. It is not a global power-button shortcut.
 - **Rich replies:** Safe Markdown rendering for headings, lists, tables, quotes, links and code, with copy controls.
 - **Compact mobile layout:** Conversation-first home screen, overflow menu for profile/account/settings/history, and an expandable composer tool tray.
-- **Account access on Android:** Firebase Authentication integration includes Google sign-in, email/password sign-in and registration, password reset, current-user display and sign-out. Guest chat remains available. Actual sign-in requires Firebase Authentication providers and OAuth settings to be correctly enabled.
-- **App updates:** Android checks official GitHub Releases and verifies package identity, version, APK size, SHA-256 and signing certificate before asking Android to install an update over the existing app.
+- **Account access on Android:** Firebase Authentication includes Google sign-in, separate email sign-in/sign-up screens, password confirmation, email verification, password reset, current-user display and sign-out. Guest chat remains available. The Firebase Email/Password provider and Google OAuth settings must be enabled for the corresponding methods.
+- **App updates:** Android checks for new versions automatically and from Settings. It verifies package identity, versionCode, versionName, APK size, SHA-256 and the stable signing certificate before Android installs the update over the existing app. Do not uninstall the app to update it.
 - **Installable app shell:** PWA caching and Android WebView wrapper with file-picker support.
 - **Remote appearance settings:** Cloudflare KV-backed theme, accent, welcome text and assistant display name, protected by the Worker admin secret.
 
@@ -41,7 +41,7 @@ npm test
 node --check app.js
 ```
 
-CI runs the Node test suite and validates the Android assets. The signed Android workflow also builds a release APK, verifies its signing certificate, package, version and checksum, then uploads a **private GitHub Actions artifact** for testing. It does not publish a public GitHub Release.
+CI runs the Node test suite and validates the Android assets. APK workflows are gated behind a manual workflow dispatch and a separate confirmation input that defaults to false. They do not run APK builds automatically on pull requests or pushes, and they do not publish a public GitHub Release.
 
 ## Architecture
 
@@ -67,9 +67,9 @@ To use remote appearance settings, add `SAAD_ADMIN_TOKEN` in Cloudflare Dashboar
 
 ## Firebase configuration
 
-The signed Android workflow reads the protected GitHub Actions secret `SAAD_FIREBASE_ANDROID_JSON` and injects its JSON contents during the build. It validates that the Firebase project ID and Android package `com.saadai.app` match. The file is removed after the build and must not be committed.
+The manually approved signed Android workflow reads the protected GitHub Actions secret `SAAD_FIREBASE_ANDROID_JSON` and injects its JSON contents during the build. It validates that the Firebase project ID and Android package `com.saadai.app` match. The file is removed after the build and must not be committed.
 
-In Firebase Console, confirm that Google and Email/Password providers are enabled and that the app's release signing certificate fingerprints are registered. The browser/PWA remains guest-only; native Firebase sign-in is implemented for Android.
+In Firebase Console, enable Email/Password and Google providers and register the app's release signing certificate fingerprints. Email sign-up creates the Firebase account and sends a verification email; Firebase project email templates and delivery settings must be configured. The browser/PWA remains guest-only; native Firebase sign-in and registration are implemented for Android.
 
 ## Android signing and update policy
 
