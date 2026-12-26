@@ -64,7 +64,41 @@ const accountPanel=document.querySelector("#accountPanel");
 const accountStatus=document.querySelector("#accountStatus");
 const accountSignedOut=document.querySelector("#accountSignedOut");
 const accountSignedIn=document.querySelector("#accountSignedIn");
-let signedInUser=null,authRequestSequence=0;
+const accountNameLabel=document.querySelector("#accountNameLabel");
+const accountPasswordConfirmLabel=document.querySelector("#accountPasswordConfirmLabel");
+const accountNameInput=document.querySelector("#accountName");
+const accountPasswordInput=document.querySelector("#accountPassword");
+const accountPasswordConfirmInput=document.querySelector("#accountPasswordConfirm");
+const accountModeHint=document.querySelector("#accountModeHint");
+const accountSignInModeButton=document.querySelector("#accountSignInMode");
+const accountSignUpModeButton=document.querySelector("#accountSignUpMode");
+const emailSignInButton=document.querySelector("#emailSignIn");
+const emailCreateButton=document.querySelector("#emailCreate");
+const passwordResetButton=document.querySelector("#passwordReset");
+let accountMode="signin",signedInUser=null,authRequestSequence=0;
+function setAccountMode(mode){
+  accountMode=mode==="signup"?"signup":"signin";
+  const signingUp=accountMode==="signup";
+  accountNameLabel.hidden=!signingUp;
+  accountPasswordConfirmLabel.hidden=!signingUp;
+  accountNameInput.required=signingUp;
+  accountPasswordConfirmInput.required=signingUp;
+  emailSignInButton.hidden=signingUp;
+  emailCreateButton.hidden=!signingUp;
+  passwordResetButton.hidden=signingUp;
+  accountPasswordInput.autocomplete=signingUp?"new-password":"current-password";
+  accountPasswordConfirmInput.autocomplete="new-password";
+  accountSignInModeButton.classList.toggle("active",!signingUp);
+  accountSignUpModeButton.classList.toggle("active",signingUp);
+  accountSignInModeButton.setAttribute("aria-pressed",String(!signingUp));
+  accountSignUpModeButton.setAttribute("aria-pressed",String(signingUp));
+  accountModeHint.textContent=signingUp
+    ?"Naya account banane ke liye naam, email aur 8 ya usse zyada characters ka password dein. Email verification link bheja jayega."
+    :"Pehle se account hai to sign in karein. Password bhool gaye hain to reset link mang sakte hain.";
+}
+accountSignInModeButton?.addEventListener("click",()=>setAccountMode("signin"));
+accountSignUpModeButton?.addEventListener("click",()=>setAccountMode("signup"));
+setAccountMode("signin");
 function nativeAuthCall(method,args=[]){
   if(!window.SaadNative||typeof window.SaadNative[method]!=="function")return Promise.reject(new Error("Account sign-in Android app mein available hai. Guest mode use kar sakte hain."));
   const requestId="auth-"+Date.now()+"-"+(++authRequestSequence);
@@ -83,7 +117,9 @@ function renderAccount(user){
     document.querySelector("#accountDisplayName").textContent=user.displayName||"Saad AI user";
     document.querySelector("#accountDisplayEmail").textContent=user.email||"";
     document.querySelector("#accountProvider").textContent="Signed in · "+(user.provider==="google.com"?"Google":"Email");
-    accountStatus.textContent="Aapka account is device par signed in hai.";
+    accountStatus.textContent=(user.provider!=="google.com"&&user.emailVerified===false)
+      ?"Account active hai. Apne email inbox ya spam folder mein verification link check karein."
+      :"Aapka account is device par signed in hai.";
   }else accountStatus.textContent=window.SaadNative?"Guest mode active. Aap Google ya Email se sign in kar sakte hain.":"Browser mein account sign-in available nahi; guest mode active hai.";
 }
 async function refreshAccount(){
@@ -99,6 +135,7 @@ async function runAccountAction(method,args,successText){
     if(method==="signInWithEmail"||method==="createAccount"){
       const passwordInput=document.querySelector("#accountPassword");
       if(passwordInput)passwordInput.value="";
+      if(accountPasswordConfirmInput)accountPasswordConfirmInput.value="";
       if(Array.isArray(args))args.fill("");
     }
     const result=await pending;
@@ -115,11 +152,15 @@ document.querySelector("#emailSignIn")?.addEventListener("click",()=>{
   if(!email||!password){accountStatus.textContent="Email aur password enter karein.";return;}
   runAccountAction("signInWithEmail",[email,password],"Signed in successfully.");
 });
-document.querySelector("#emailCreate")?.addEventListener("click",()=>{
-  const name=document.querySelector("#accountName").value.trim(),email=document.querySelector("#accountEmail").value.trim(),password=document.querySelector("#accountPassword").value;
-  document.querySelector("#accountPassword").autocomplete="new-password";
-  if(!email||password.length<8){accountStatus.textContent="Valid email aur kam se kam 8 characters ka password enter karein.";return;}
-  runAccountAction("createAccount",[email,password,name],"Account created.");
+emailCreateButton?.addEventListener("click",()=>{
+  const name=accountNameInput.value.trim();
+  const email=document.querySelector("#accountEmail").value.trim();
+  const password=accountPasswordInput.value;
+  const confirmation=accountPasswordConfirmInput.value;
+  if(!name){accountStatus.textContent="Account banane ke liye apna naam enter karein.";return;}
+  if(!email||password.length<8||password.length>128){accountStatus.textContent="Valid email aur 8 se 128 characters ka password enter karein.";return;}
+  if(password!==confirmation){accountStatus.textContent="Dono password match nahi karte.";return;}
+  runAccountAction("createAccount",[email,password,name],"Account created. Email verification link check karein.");
 });
 document.querySelector("#passwordReset")?.addEventListener("click",()=>{
   const email=document.querySelector("#accountEmail").value.trim();if(!email){accountStatus.textContent="Pehle email address enter karein.";return;}
