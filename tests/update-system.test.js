@@ -67,6 +67,6 @@ test("Signed test workflow packages a private APK artifact without publishing a 
 
 test("Updater release advances app identity without changing its package name", () => {
   assert.match(gradle, /applicationId = "com\.saadai\.app"/);
-  assert.match(gradle, /versionCode = 8/);
-  assert.match(gradle, /versionName = "1\.4\.1"/);
+  assert.match(gradle, /versionCode = 10/);
+  assert.match(gradle, /versionName = "1\.4\.3"/);
 });

@@ -3,10 +3,49 @@ const API_ENDPOINT="/api/chat",MAX_MESSAGE_LENGTH=4000,MAX_HISTORY_MESSAGES=50,H
 const CHAT_TIMEOUT_MS=90000,NATIVE_CHAT_TIMEOUT_MS=95000;
 const imageInput=document.querySelector("#imageInput"),attachImageButton=document.querySelector("#attachImage"),imagePreview=document.querySelector("#imagePreview"),pdfInput=document.querySelector("#pdfInput"),attachPdfButton=document.querySelector("#attachPdf");
 let selectedImage=null,selectedPdf=null;
-const welcomePanel=document.querySelector(".welcome"),profilePanel=document.querySelector("#profilePanel"),profileForm=document.querySelector("#profileForm");
+const welcomePanel=document.querySelector(".welcome"),profilePanel=document.querySelector("#profilePanel"),profileForm=document.querySelector("#profileForm"),aboutPanel=document.querySelector("#aboutPanel");
 const utilityScreen=document.querySelector("#utilityScreen");
+const appMenu=document.querySelector("#appMenu"),menuToggle=document.querySelector("#menuToggle");
+let updateBadgeActive=false;
+function setUpdateBadge(available){
+  updateBadgeActive=!!available;
+  menuToggle?.classList.toggle("has-app-update",updateBadgeActive);
+  menuToggle?.setAttribute("title",updateBadgeActive?"App update available — open Settings":"Open menu");
+  menuToggle?.setAttribute("aria-label",updateBadgeActive?"Open menu, app update available":"Open menu");
+}
+const composerTools=document.querySelector("#composerTools"),toolsToggle=document.querySelector("#toolsToggle");
+function setAppMenuOpen(open){
+  if(!appMenu||!menuToggle)return;
+  const visible=!!open;
+  appMenu.hidden=!visible;
+  menuToggle.setAttribute("aria-expanded",String(visible));
+  menuToggle.setAttribute("aria-label",visible?"Close menu":(updateBadgeActive?"Open menu, app update available":"Open menu"));
+}
+function closeAppMenu(){setAppMenuOpen(false);}
+function setComposerToolsOpen(open){
+  if(!composerTools||!toolsToggle)return;
+  const visible=!!open;
+  composerTools.hidden=!visible;
+  toolsToggle.setAttribute("aria-expanded",String(visible));
+  toolsToggle.setAttribute("aria-label",visible?"Close extra tools":"More tools");
+  toolsToggle.textContent=visible?"×":"＋";
+}
+function closeComposerTools(){setComposerToolsOpen(false);}
+menuToggle?.addEventListener("click",()=>setAppMenuOpen(appMenu.hidden));
+document.querySelector("#menuClose")?.addEventListener("click",closeAppMenu);
+toolsToggle?.addEventListener("click",()=>setComposerToolsOpen(composerTools.hidden));
+document.addEventListener("click",event=>{
+  const target=event.target;
+  if(appMenu&&!appMenu.hidden&&!appMenu.contains(target)&&!menuToggle?.contains(target))closeAppMenu();
+  if(composerTools&&!composerTools.hidden&&!composerTools.contains(target)&&!toolsToggle?.contains(target))closeComposerTools();
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"){closeAppMenu();closeComposerTools();}
+});
 function showUtilityScreen(panel){
   if(!utilityScreen||!panel)return;
+  closeAppMenu();
+  closeComposerTools();
   utilityScreen.hidden=false;
   utilityScreen.querySelectorAll(".utility-panel").forEach(item=>{item.hidden=item!==panel;});
   document.body.classList.add("utility-open");
@@ -32,7 +71,41 @@ const accountPanel=document.querySelector("#accountPanel");
 const accountStatus=document.querySelector("#accountStatus");
 const accountSignedOut=document.querySelector("#accountSignedOut");
 const accountSignedIn=document.querySelector("#accountSignedIn");
-let signedInUser=null,authRequestSequence=0;
+const accountNameLabel=document.querySelector("#accountNameLabel");
+const accountPasswordConfirmLabel=document.querySelector("#accountPasswordConfirmLabel");
+const accountNameInput=document.querySelector("#accountName");
+const accountPasswordInput=document.querySelector("#accountPassword");
+const accountPasswordConfirmInput=document.querySelector("#accountPasswordConfirm");
+const accountModeHint=document.querySelector("#accountModeHint");
+const accountSignInModeButton=document.querySelector("#accountSignInMode");
+const accountSignUpModeButton=document.querySelector("#accountSignUpMode");
+const emailSignInButton=document.querySelector("#emailSignIn");
+const emailCreateButton=document.querySelector("#emailCreate");
+const passwordResetButton=document.querySelector("#passwordReset");
+let accountMode="signin",signedInUser=null,authRequestSequence=0;
+function setAccountMode(mode){
+  accountMode=mode==="signup"?"signup":"signin";
+  const signingUp=accountMode==="signup";
+  accountNameLabel.hidden=!signingUp;
+  accountPasswordConfirmLabel.hidden=!signingUp;
+  accountNameInput.required=signingUp;
+  accountPasswordConfirmInput.required=signingUp;
+  emailSignInButton.hidden=signingUp;
+  emailCreateButton.hidden=!signingUp;
+  passwordResetButton.hidden=signingUp;
+  accountPasswordInput.autocomplete=signingUp?"new-password":"current-password";
+  accountPasswordConfirmInput.autocomplete="new-password";
+  accountSignInModeButton.classList.toggle("active",!signingUp);
+  accountSignUpModeButton.classList.toggle("active",signingUp);
+  accountSignInModeButton.setAttribute("aria-pressed",String(!signingUp));
+  accountSignUpModeButton.setAttribute("aria-pressed",String(signingUp));
+  accountModeHint.textContent=signingUp
+    ?"Naya account banane ke liye naam, email aur 8 ya usse zyada characters ka password dein. Email verification link bheja jayega."
+    :"Pehle se account hai to sign in karein. Password bhool gaye hain to reset link mang sakte hain.";
+}
+accountSignInModeButton?.addEventListener("click",()=>setAccountMode("signin"));
+accountSignUpModeButton?.addEventListener("click",()=>setAccountMode("signup"));
+setAccountMode("signin");
 function nativeAuthCall(method,args=[]){
   if(!window.SaadNative||typeof window.SaadNative[method]!=="function")return Promise.reject(new Error("Account sign-in Android app mein available hai. Guest mode use kar sakte hain."));
   const requestId="auth-"+Date.now()+"-"+(++authRequestSequence);
@@ -51,7 +124,9 @@ function renderAccount(user){
     document.querySelector("#accountDisplayName").textContent=user.displayName||"Saad AI user";
     document.querySelector("#accountDisplayEmail").textContent=user.email||"";
     document.querySelector("#accountProvider").textContent="Signed in · "+(user.provider==="google.com"?"Google":"Email");
-    accountStatus.textContent="Aapka account is device par signed in hai.";
+    accountStatus.textContent=(user.provider!=="google.com"&&user.emailVerified===false)
+      ?"Account active hai. Apne email inbox ya spam folder mein verification link check karein."
+      :"Aapka account is device par signed in hai.";
   }else accountStatus.textContent=window.SaadNative?"Guest mode active. Aap Google ya Email se sign in kar sakte hain.":"Browser mein account sign-in available nahi; guest mode active hai.";
 }
 async function refreshAccount(){
@@ -67,6 +142,7 @@ async function runAccountAction(method,args,successText){
     if(method==="signInWithEmail"||method==="createAccount"){
       const passwordInput=document.querySelector("#accountPassword");
       if(passwordInput)passwordInput.value="";
+      if(accountPasswordConfirmInput)accountPasswordConfirmInput.value="";
       if(Array.isArray(args))args.fill("");
     }
     const result=await pending;
@@ -83,11 +159,15 @@ document.querySelector("#emailSignIn")?.addEventListener("click",()=>{
   if(!email||!password){accountStatus.textContent="Email aur password enter karein.";return;}
   runAccountAction("signInWithEmail",[email,password],"Signed in successfully.");
 });
-document.querySelector("#emailCreate")?.addEventListener("click",()=>{
-  const name=document.querySelector("#accountName").value.trim(),email=document.querySelector("#accountEmail").value.trim(),password=document.querySelector("#accountPassword").value;
-  document.querySelector("#accountPassword").autocomplete="new-password";
-  if(!email||password.length<8){accountStatus.textContent="Valid email aur kam se kam 8 characters ka password enter karein.";return;}
-  runAccountAction("createAccount",[email,password,name],"Account created.");
+emailCreateButton?.addEventListener("click",()=>{
+  const name=accountNameInput.value.trim();
+  const email=document.querySelector("#accountEmail").value.trim();
+  const password=accountPasswordInput.value;
+  const confirmation=accountPasswordConfirmInput.value;
+  if(!name){accountStatus.textContent="Account banane ke liye apna naam enter karein.";return;}
+  if(!email||password.length<8||password.length>128){accountStatus.textContent="Valid email aur 8 se 128 characters ka password enter karein.";return;}
+  if(password!==confirmation){accountStatus.textContent="Dono password match nahi karte.";return;}
+  runAccountAction("createAccount",[email,password,name],"Account created. Email verification link check karein.");
 });
 document.querySelector("#passwordReset")?.addEventListener("click",()=>{
   const email=document.querySelector("#accountEmail").value.trim();if(!email){accountStatus.textContent="Pehle email address enter karein.";return;}
@@ -102,7 +182,7 @@ function loadSessions(){try{const saved=JSON.parse(localStorage.getItem(CHATS_KE
 function getActiveMessages(){return sessions.find(x=>x.id===activeChatId)?.messages||[];}
 function saveHistory(){const current=sessions.find(x=>x.id===activeChatId);if(current){current.messages=cleanMessages(history);current.updatedAt=Date.now();if(current.title==="New chat"&&history.some(x=>x.role==="user"))current.title=makeTitle(history);sessions.sort((a,b)=>b.updatedAt-a.updatedAt);}try{localStorage.setItem(CHATS_KEY,JSON.stringify(sessions.slice(0,MAX_CHATS)));localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)));renderChatList();}catch{hint.textContent="Chat history storage is unavailable or full.";}}
 function renderChatList(){const list=document.querySelector("#chatList");if(!list)return;list.replaceChildren();for(const item of sessions){const row=document.createElement("div");row.className="chat-list-row"+(item.id===activeChatId?" active":"");const open=document.createElement("button");open.type="button";open.className="chat-list-open";open.textContent=item.title||"New chat";open.title=item.title||"New chat";open.addEventListener("click",()=>switchChat(item.id));const rename=document.createElement("button");rename.type="button";rename.className="chat-list-action";rename.textContent="✎";rename.title="Rename chat";rename.setAttribute("aria-label","Rename "+(item.title||"chat"));rename.addEventListener("click",()=>renameChat(item.id));const remove=document.createElement("button");remove.type="button";remove.className="chat-list-action";remove.textContent="×";remove.title="Delete chat";remove.setAttribute("aria-label","Delete "+(item.title||"chat"));remove.addEventListener("click",()=>deleteChat(item.id));row.append(open,rename,remove);list.append(row);}}
-function switchChat(id){const target=sessions.find(x=>x.id===id);if(!target)return;activeChatId=id;history=target.messages.slice();renderHistory();renderChatList();hint.textContent="Saved conversation opened.";promptInput.focus();}
+function switchChat(id){const target=sessions.find(x=>x.id===id);if(!target)return;closeAppMenu();activeChatId=id;history=target.messages.slice();renderHistory();renderChatList();hint.textContent="Saved conversation opened.";promptInput.focus();}
 function startNewChat(){const fresh=createChatRecord();sessions.unshift(fresh);sessions=sessions.slice(0,MAX_CHATS);activeChatId=fresh.id;history=[];saveHistory();renderHistory();renderChatList();promptInput.focus();}
 function renameChat(id){const target=sessions.find(x=>x.id===id);if(!target)return;const next=window.prompt("Chat ka naya naam:",target.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title){hint.textContent="Chat name blank nahi ho sakta.";return;}target.title=title;target.updatedAt=Date.now();saveHistory();renderChatList();}
 function deleteChat(id){const target=sessions.find(x=>x.id===id);if(!target||!window.confirm('"'+(target.title||"New chat")+'" delete kar dein?'))return;sessions=sessions.filter(x=>x.id!==id);if(!sessions.length)sessions=[createChatRecord()];if(activeChatId===id){activeChatId=sessions[0].id;history=getActiveMessages();renderHistory();}saveHistory();renderChatList();hint.textContent="Chat deleted.";}
@@ -113,12 +193,14 @@ function updateWelcome(){const title=document.querySelector("#welcomeTitle"),mes
 function syncProfileForm(){if(!profileForm)return;for(const key of ["name","language","purpose","style"])profileForm.querySelector("#profile"+key[0].toUpperCase()+key.slice(1)).value=profile[key];}
 document.querySelector("#profileOpen")?.addEventListener("click",()=>{syncProfileForm();showUtilityScreen(profilePanel);});
 document.querySelector("#profileClose")?.addEventListener("click",hideUtilityScreen);
+document.querySelector("#aboutOpen")?.addEventListener("click",()=>showUtilityScreen(aboutPanel));
+document.querySelector("#aboutClose")?.addEventListener("click",hideUtilityScreen);
 profileForm?.addEventListener("submit",event=>{event.preventDefault();profile={name:profileForm.querySelector("#profileName").value.trim(),language:profileForm.querySelector("#profileLanguage").value,purpose:profileForm.querySelector("#profilePurpose").value,style:profileForm.querySelector("#profileStyle").value};const saved=saveProfile();updateWelcome();document.querySelector("#profileStatus").textContent=saved?"Profile saved on this device.":"Profile could not be saved on this device.";hideUtilityScreen();});
 function renderHistory(){chat.replaceChildren();history.forEach(x=>addMessage(x.role,x.text,false,null,x.attachment?.type==="pdf"?x.attachment.name:null,x.attachment?.type||null));setWelcomeVisible(history.length===0);renderChatList();}
 function updateVoiceButton(){voiceToggle.textContent=voiceEnabled?"🔊":"🔇";voiceToggle.setAttribute("aria-pressed",String(voiceEnabled));voiceToggle.title=voiceEnabled?"Voice replies on":"Voice replies off";}
 voiceToggle.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;try{localStorage.setItem("saad-ai-voice-enabled",String(voiceEnabled));}catch{}if(!voiceEnabled&&"speechSynthesis"in window)window.speechSynthesis.cancel();updateVoiceButton();});
-clearButton.addEventListener("click",()=>{if(history.length&&!window.confirm("Is conversation ko clear kar dein?"))return;history=[];const current=sessions.find(x=>x.id===activeChatId);if(current){current.title="New chat";current.messages=[];}saveHistory();renderHistory();setWelcomeVisible(true);hint.textContent="Current chat clear kar di gayi.";});
-document.querySelector("#newChat")?.addEventListener("click",startNewChat);
+clearButton.addEventListener("click",()=>{if(history.length&&!window.confirm("Is conversation ko clear kar dein?"))return;closeAppMenu();history=[];const current=sessions.find(x=>x.id===activeChatId);if(current){current.title="New chat";current.messages=[];}saveHistory();renderHistory();setWelcomeVisible(true);hint.textContent="Current chat clear kar di gayi.";});
+document.querySelector("#newChat")?.addEventListener("click",()=>{closeAppMenu();startNewChat();});
 
 function parseMarkdownBlocks(source){
   const lines=String(source??"").replace(/\r\n?/g,"\n").split("\n");
@@ -266,7 +348,7 @@ async function getReply(message,imageData=null,pdfData=null){const messages=hist
 function speak(text){if(!voiceEnabled)return;if(window.SaadNative?.speak){window.SaadNative.speak(text,speechLanguage.value);return;}if(!("speechSynthesis"in window))return;window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=speechLanguage.value;u.rate=.96;window.speechSynthesis.speak(u);}
 promptInput.addEventListener("input",()=>{promptInput.style.height="auto";promptInput.style.height=Math.min(promptInput.scrollHeight,130)+"px";});
 promptInput.addEventListener("keydown",event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.isComposing){event.preventDefault();form.requestSubmit();}});
-form.addEventListener("submit",async e=>{e.preventDefault();const message=promptInput.value.trim();if(!message||sendButton.disabled)return;if(message.length>MAX_MESSAGE_LENGTH){hint.textContent="Message 4000 characters se chhota rakhein.";return;}const replyChatId=activeChatId;const imageData=selectedImage?.dataUrl||null;const pdfData=selectedPdf?.dataUrl||null;const pdfName=selectedPdf?.name||null;addMessage("user",message,true,imageData,pdfName);selectedImage=null;selectedPdf=null;imageInput.value="";pdfInput.value="";renderImagePreview();setWelcomeVisible(false);profilePanel.hidden=true;promptInput.value="";promptInput.style.height="auto";sendButton.disabled=true;const pending=addMessage("assistant","Ek pal...",false);try{const reply=await getReply(message,imageData,pdfData);const target=sessions.find(x=>x.id===replyChatId);if(target){target.messages.push({role:"assistant",text:reply});target.messages=cleanMessages(target.messages);target.updatedAt=Date.now();if(target.id===activeChatId){updateAssistantMessage(pending,reply);history=target.messages.slice();saveHistory();}else{try{localStorage.setItem(CHATS_KEY,JSON.stringify(sessions));}catch{}}}else if(replyChatId===activeChatId){updateAssistantMessage(pending,reply);}if(replyChatId===activeChatId)speak(reply);}catch{if(replyChatId===activeChatId)updateAssistantMessage(pending,"Kuchh gadbad hui. Dobara koshish karein.");}finally{sendButton.disabled=false;promptInput.focus();}});
+form.addEventListener("submit",async e=>{e.preventDefault();const message=promptInput.value.trim();if(!message||sendButton.disabled)return;closeComposerTools();if(message.length>MAX_MESSAGE_LENGTH){hint.textContent="Message 4000 characters se chhota rakhein.";return;}const replyChatId=activeChatId;const imageData=selectedImage?.dataUrl||null;const pdfData=selectedPdf?.dataUrl||null;const pdfName=selectedPdf?.name||null;addMessage("user",message,true,imageData,pdfName);selectedImage=null;selectedPdf=null;imageInput.value="";pdfInput.value="";renderImagePreview();setWelcomeVisible(false);profilePanel.hidden=true;promptInput.value="";promptInput.style.height="auto";sendButton.disabled=true;const pending=addMessage("assistant","Ek pal...",false);try{const reply=await getReply(message,imageData,pdfData);const target=sessions.find(x=>x.id===replyChatId);if(target){target.messages.push({role:"assistant",text:reply});target.messages=cleanMessages(target.messages);target.updatedAt=Date.now();if(target.id===activeChatId){updateAssistantMessage(pending,reply);history=target.messages.slice();saveHistory();}else{try{localStorage.setItem(CHATS_KEY,JSON.stringify(sessions));}catch{}}}else if(replyChatId===activeChatId){updateAssistantMessage(pending,reply);}if(replyChatId===activeChatId)speak(reply);}catch{if(replyChatId===activeChatId)updateAssistantMessage(pending,"Kuchh gadbad hui. Dobara koshish karein.");}finally{sendButton.disabled=false;promptInput.focus();}});
 const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(window.SaadNative?.startListening){micButton.addEventListener("click",()=>window.SaadNative.startListening(speechLanguage.value));window.__saadNativeSpeechResult=text=>{if(!text){hint.textContent="Voice input nahi mil saka. Dobara koshish karein.";return;}promptInput.value=text;hint.textContent="Voice message text mein badal gaya.";promptInput.focus();};}
 else if(SpeechRecognition){const rec=new SpeechRecognition();rec.lang=speechLanguage.value;rec.interimResults=false;rec.maxAlternatives=1;speechLanguage.addEventListener("change",()=>rec.lang=speechLanguage.value);micButton.addEventListener("click",()=>{try{rec.start();hint.textContent="Sun raha hoon...";}catch{hint.textContent="Voice input start nahi hua.";}});rec.addEventListener("result",e=>{promptInput.value=e.results[0][0].transcript;hint.textContent="Voice message text mein badal gaya.";});rec.addEventListener("error",()=>hint.textContent="Microphone permission check karein.");}
@@ -303,7 +385,7 @@ async function loadRemoteSettings(showStatus=false) {
     if(showStatus && settingsStatus) settingsStatus.textContent="Remote settings loaded.";
   } catch(e) { if(showStatus && settingsStatus) settingsStatus.textContent=e.message||"Settings server unavailable."; }
 }
-document.querySelector("#settingsOpen")?.addEventListener("click",()=>{showUtilityScreen(settingsPanel);loadRemoteSettings(true);});
+document.querySelector("#settingsOpen")?.addEventListener("click",()=>{showUtilityScreen(settingsPanel);loadRemoteSettings(true);checkForAppUpdate(false);});
 document.querySelector("#settingsClose")?.addEventListener("click",hideUtilityScreen);
 document.querySelector("#settingsLoad")?.addEventListener("click",()=>loadRemoteSettings(true));
 document.querySelector("#settingsSave")?.addEventListener("click",async()=>{
@@ -321,7 +403,14 @@ loadRemoteSettings();
 
 /* Signed Android app updates: check official GitHub Releases, verify SHA-256, then request Android installer consent. */
 const appUpdateStatus=document.querySelector("#appUpdateStatus");
+const appVersionLabel=document.querySelector("#appVersionLabel");
 const checkAppUpdateButton=document.querySelector("#checkAppUpdate");
+try{
+  const installedVersion=window.SaadNative?.getAppVersion?.();
+  if(appVersionLabel)appVersionLabel.textContent=installedVersion
+    ?"Installed Android version: "+installedVersion
+    :"Version details are available in the installed Android app.";
+}catch{if(appVersionLabel)appVersionLabel.textContent="Installed version could not be read.";}
 const installAppUpdateButton=document.querySelector("#installAppUpdate");
 let appUpdateAvailable=null,appUpdateRequestSequence=0;
 function nativeUpdateCall(method,args=[]){
@@ -352,9 +441,15 @@ function handleUpdateEvent(result){
   if(!appUpdateStatus||!result||typeof result!=="object")return;
   if(result.available&&result.apkUrl&&result.sha256){
     appUpdateAvailable=result;
+    setUpdateBadge(true);
     installAppUpdateButton.hidden=false;
     appUpdateStatus.textContent="Naya version "+result.versionName+" available hai. "+(result.notes||"");
     return;
+  }
+  if(result.available===false){
+    appUpdateAvailable=null;
+    setUpdateBadge(false);
+    installAppUpdateButton.hidden=true;
   }
   if(result.stage==="downloading"){
     appUpdateStatus.textContent=result.message||"Update download ho raha hai...";
@@ -379,6 +474,7 @@ async function checkForAppUpdate(manual=true){
     const result=await nativeUpdateCall("checkForUpdates");
     if(!result.ok)throw new Error(result.error||"Update check nahi ho saka.");
     appUpdateAvailable=result.available?result:null;
+    setUpdateBadge(result.available);
     installAppUpdateButton.hidden=!result.available;
     appUpdateStatus.textContent=result.available
       ?"Naya version "+result.versionName+" available hai. "+(result.notes||"")
@@ -401,7 +497,7 @@ installAppUpdateButton?.addEventListener("click",async()=>{
     appUpdateStatus.textContent=error.message||"Update install nahi ho saka.";
   }finally{installAppUpdateButton.disabled=false;}
 });
-document.querySelector("#settingsOpen")?.addEventListener("click",()=>checkForAppUpdate(false));
+
 try{
   const last=Number(localStorage.getItem("saad-ai-update-last-check")||0);
   if(window.SaadNative?.checkForUpdates&&Date.now()-last>6*60*60*1000){
