@@ -15,6 +15,34 @@ on:
 permissions:
   contents: read
 jobs:
+  firebase-config-validation:
+    name: Validate Firebase Android configuration (no APK build)
+    runs-on: ubuntu-latest
+    env:
+      SAAD_FIREBASE_ANDROID_JSON: ${{ secrets.SAAD_FIREBASE_ANDROID_JSON }}
+    steps:
+      - name: Require and validate Firebase Android config
+        shell: bash
+        run: |
+          if [ -z "$SAAD_FIREBASE_ANDROID_JSON" ]; then
+            echo "::error::GitHub Actions secret SAAD_FIREBASE_ANDROID_JSON is missing."
+            exit 1
+          fi
+          node <<'NODE'
+          const raw = process.env.SAAD_FIREBASE_ANDROID_JSON;
+          let config;
+          try { config = JSON.parse(raw); }
+          catch { console.error("Firebase Android config secret is not valid JSON."); process.exit(1); }
+          const hasProject = typeof config.project_info?.project_id === "string" && config.project_info.project_id.length > 0;
+          const hasApp = Array.isArray(config.client) && config.client.some(
+            client => client.client_info?.android_client_info?.package_name === "com.saadai.app"
+          );
+          if (!hasProject || !hasApp) {
+            console.error("Firebase config must contain a project ID and Android package com.saadai.app.");
+            process.exit(1);
+          }
+          console.log("Firebase Android config secret is present and matches com.saadai.app.");
+          NODE
   debug-apk:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk == true }}
     runs-on: ubuntu-latest
