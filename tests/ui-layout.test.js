@@ -34,3 +34,21 @@ test("Saad AI identifies its founder without claiming ChatGPT created the app", 
   assert.match(apiChat, /created by its founder Sameer/i);
   assert.match(apiChat, /ChatGPT is not embedded as the app runtime/i);
 });
+
+test("Account panel has separate sign-in and sign-up modes with confirmation", () => {
+  assert.match(html, /id="accountSignInMode"/);
+  assert.match(html, /id="accountSignUpMode"/);
+  assert.match(html, /id="accountPasswordConfirm"/);
+  assert.match(html, /id="emailCreate"[^>]*hidden/);
+  assert.match(js, /function setAccountMode\(mode\)/);
+  assert.match(js, /password!==confirmation/);
+  assert.match(js, /emailVerified===false/);
+});
+
+test("Updater tells users to install over the existing app and exposes update availability", () => {
+  assert.match(html, /id="appVersionLabel"/);
+  assert.match(html, /uninstall na karein/);
+  assert.match(js, /setUpdateBadge\(true\)/);
+  assert.match(js, /checkForAppUpdate\(false\)/);
+  assert.match(css, /\.menu-toggle\.has-app-update::after/);
+});
