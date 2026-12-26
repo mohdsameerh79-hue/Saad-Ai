@@ -6,10 +6,17 @@ on:
     branches: ["main", "feature/saad-ai-android", "feature/saad-ai-stable-signing", "feature/firebase-config-secret", "feature/firebase-auth-sdk-foundation"]
     paths: ["android/**", ".github/workflows/android.yml"]
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: "Only enable after the app feature checklist is complete."
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   debug-apk:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_apk == true }}
     runs-on: ubuntu-latest
     env:
       SAAD_ANDROID_KEYSTORE_BASE64: ${{ secrets.SAAD_ANDROID_KEYSTORE_BASE64 }}
@@ -73,7 +80,9 @@ jobs:
           test -n "$ACTUAL_SHA256"
           test "$EXPECTED_SHA256" = "$ACTUAL_SHA256"
           test "$(stat -c%s "$APK")" -ge 52428800
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='8' versionName='1.4.1'"
+          VERSION_CODE="$(sed -nE 's/.*versionCode = ([0-9]+).*/\1/p' android/app/build.gradle.kts | head -1)"
+          VERSION_NAME="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' android/app/build.gradle.kts | head -1)"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
       - name: Remove injected Firebase config
         if: ${{ always() }}
         run: rm -f android/app/google-services.json
