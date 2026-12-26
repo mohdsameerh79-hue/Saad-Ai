@@ -190,7 +190,7 @@ body.utility-open footer{display:none!important}
 .composer-tools .language-select{height:38px;max-width:122px;min-width:95px}
 .composer-tools .icon-button{height:38px;min-width:42px;padding:0 11px;border-radius:10px}
 .image-preview{margin:8px 1px 1px}
-.hint,.privacy-note,footer{display:none!important}
+#hint.sr-only{display:block!important}.privacy-note,footer{display:none!important}
 .utility-screen{flex:1 1 auto;min-height:0;overflow:auto;padding:12px 0 18px}
 .utility-panel{max-width:620px}
 .about-brand{display:flex;align-items:center;gap:13px;padding:6px 0}
