@@ -2,7 +2,9 @@
 
 Saad AI is a mobile-first assistant for Hindi, Urdu, Hinglish and English. It includes a browser-based chat experience and an Android app built around a WebView.
 
-**Current Android app:** 1.4.1 (versionCode 8), package `com.saadai.app`.
+**Current Android app:** 1.4.2 (versionCode 9), package `com.saadai.app`.
+
+**Founder & creator:** Sameer. Saad AI runs on its configured Cloudflare Workers AI backend; it is not a ChatGPT client or a ChatGPT-owned product.
 
 ## Available features
 
@@ -14,6 +16,7 @@ Saad AI is a mobile-first assistant for Hindi, Urdu, Hinglish and English. It in
 - **Voice:** Android includes native speech integration and a bundled small Hindi Vosk recognition model. Spoken replies use Android text-to-speech. Urdu speech recognition and voices depend on the device's installed support.
 - **Quick voice launch:** Android provides a Quick Settings tile that opens Saad AI and starts listening. It is not a global power-button shortcut.
 - **Rich replies:** Safe Markdown rendering for headings, lists, tables, quotes, links and code, with copy controls.
+- **Compact mobile layout:** Conversation-first home screen, overflow menu for profile/account/settings/history, and an expandable composer tool tray.
 - **Account access on Android:** Firebase Authentication integration includes Google sign-in, email/password sign-in and registration, password reset, current-user display and sign-out. Guest chat remains available. Actual sign-in requires Firebase Authentication providers and OAuth settings to be correctly enabled.
 - **App updates:** Android checks official GitHub Releases and verifies package identity, version, APK size, SHA-256 and signing certificate before asking Android to install an update over the existing app.
 - **Installable app shell:** PWA caching and Android WebView wrapper with file-picker support.
