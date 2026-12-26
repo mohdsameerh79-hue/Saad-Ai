@@ -6,13 +6,20 @@ let selectedImage=null,selectedPdf=null;
 const welcomePanel=document.querySelector(".welcome"),profilePanel=document.querySelector("#profilePanel"),profileForm=document.querySelector("#profileForm"),aboutPanel=document.querySelector("#aboutPanel");
 const utilityScreen=document.querySelector("#utilityScreen");
 const appMenu=document.querySelector("#appMenu"),menuToggle=document.querySelector("#menuToggle");
+let updateBadgeActive=false;
+function setUpdateBadge(available){
+  updateBadgeActive=!!available;
+  menuToggle?.classList.toggle("has-app-update",updateBadgeActive);
+  menuToggle?.setAttribute("title",updateBadgeActive?"App update available — open Settings":"Open menu");
+  menuToggle?.setAttribute("aria-label",updateBadgeActive?"Open menu, app update available":"Open menu");
+}
 const composerTools=document.querySelector("#composerTools"),toolsToggle=document.querySelector("#toolsToggle");
 function setAppMenuOpen(open){
   if(!appMenu||!menuToggle)return;
   const visible=!!open;
   appMenu.hidden=!visible;
   menuToggle.setAttribute("aria-expanded",String(visible));
-  menuToggle.setAttribute("aria-label",visible?"Close menu":"Open menu");
+  menuToggle.setAttribute("aria-label",visible?"Close menu":(updateBadgeActive?"Open menu, app update available":"Open menu"));
 }
 function closeAppMenu(){setAppMenuOpen(false);}
 function setComposerToolsOpen(open){
@@ -378,7 +385,7 @@ async function loadRemoteSettings(showStatus=false) {
     if(showStatus && settingsStatus) settingsStatus.textContent="Remote settings loaded.";
   } catch(e) { if(showStatus && settingsStatus) settingsStatus.textContent=e.message||"Settings server unavailable."; }
 }
-document.querySelector("#settingsOpen")?.addEventListener("click",()=>{showUtilityScreen(settingsPanel);loadRemoteSettings(true);});
+document.querySelector("#settingsOpen")?.addEventListener("click",()=>{showUtilityScreen(settingsPanel);loadRemoteSettings(true);checkForAppUpdate(false);});
 document.querySelector("#settingsClose")?.addEventListener("click",hideUtilityScreen);
 document.querySelector("#settingsLoad")?.addEventListener("click",()=>loadRemoteSettings(true));
 document.querySelector("#settingsSave")?.addEventListener("click",async()=>{
@@ -396,7 +403,14 @@ loadRemoteSettings();
 
 /* Signed Android app updates: check official GitHub Releases, verify SHA-256, then request Android installer consent. */
 const appUpdateStatus=document.querySelector("#appUpdateStatus");
+const appVersionLabel=document.querySelector("#appVersionLabel");
 const checkAppUpdateButton=document.querySelector("#checkAppUpdate");
+try{
+  const installedVersion=window.SaadNative?.getAppVersion?.();
+  if(appVersionLabel)appVersionLabel.textContent=installedVersion
+    ?"Installed Android version: "+installedVersion
+    :"Version details are available in the installed Android app.";
+}catch{if(appVersionLabel)appVersionLabel.textContent="Installed version could not be read.";}
 const installAppUpdateButton=document.querySelector("#installAppUpdate");
 let appUpdateAvailable=null,appUpdateRequestSequence=0;
 function nativeUpdateCall(method,args=[]){
@@ -427,9 +441,15 @@ function handleUpdateEvent(result){
   if(!appUpdateStatus||!result||typeof result!=="object")return;
   if(result.available&&result.apkUrl&&result.sha256){
     appUpdateAvailable=result;
+    setUpdateBadge(true);
     installAppUpdateButton.hidden=false;
     appUpdateStatus.textContent="Naya version "+result.versionName+" available hai. "+(result.notes||"");
     return;
+  }
+  if(result.available===false){
+    appUpdateAvailable=null;
+    setUpdateBadge(false);
+    installAppUpdateButton.hidden=true;
   }
   if(result.stage==="downloading"){
     appUpdateStatus.textContent=result.message||"Update download ho raha hai...";
@@ -454,6 +474,7 @@ async function checkForAppUpdate(manual=true){
     const result=await nativeUpdateCall("checkForUpdates");
     if(!result.ok)throw new Error(result.error||"Update check nahi ho saka.");
     appUpdateAvailable=result.available?result:null;
+    setUpdateBadge(result.available);
     installAppUpdateButton.hidden=!result.available;
     appUpdateStatus.textContent=result.available
       ?"Naya version "+result.versionName+" available hai. "+(result.notes||"")
