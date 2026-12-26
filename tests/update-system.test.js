@@ -28,6 +28,12 @@ test("Native updater only checks official Saad AI releases and verifies APK SHA-
   assert.match(kotlin, /actualSha\.equals\(update\.sha256, ignoreCase = true\)/);
   assert.match(kotlin, /archive\.packageName == packageName/);
   assert.match(kotlin, /archiveVersion > BuildConfig\.VERSION_CODE/);
+  assert.match(kotlin, /archiveVersion == update\.expectedVersionCode/);
+  assert.match(kotlin, /archive\.versionName == update\.expectedVersionName/);
+  assert.match(kotlin, /expectedVersionCode: String/);
+  assert.match(kotlin, /expectedVersionName: String/);
+  assert.match(js, /String\(appUpdateAvailable\.versionCode\)/);
+  assert.match(js, /appUpdateAvailable\.versionName/);
   assert.match(kotlin, /val maxApkBytes = 200L \* 1024L \* 1024L/);
   assert.match(kotlin, /update\.expectedSizeBytes/);
   assert.match(kotlin, /signingCertificateSha256\(installedPackageInfo\(\)\)/);
