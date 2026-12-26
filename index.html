@@ -46,24 +46,35 @@
             <div class="settings-heading"><strong>Saad AI Account</strong><button id="accountClose" class="clear-button" type="button">Close</button></div>
             <p id="accountStatus" class="settings-note" role="status">Guest mode active. Sign in to use your account on this device.</p>
             <div id="accountSignedOut" class="account-form">
+              <div class="account-mode-switch" role="group" aria-label="Choose account action">
+                <button id="accountSignInMode" class="account-mode-button active" type="button" aria-pressed="true">Sign in</button>
+                <button id="accountSignUpMode" class="account-mode-button" type="button" aria-pressed="false">Sign up</button>
+              </div>
               <button id="googleSignIn" class="google-signin" type="button">Continue with Google</button>
-              <label id="accountNameLabel">Name (for new account)<input id="accountName" maxlength="40" autocomplete="name" placeholder="Your name"></label>
+              <label id="accountNameLabel" hidden>Your name<input id="accountName" maxlength="40" autocomplete="name" placeholder="Enter your name"></label>
               <label>Email address<input id="accountEmail" type="email" maxlength="254" autocomplete="email" placeholder="name@example.com" required></label>
-              <label>Password<input id="accountPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="At least 8 characters"></label>
-              <div class="account-actions"><button id="emailSignIn" class="send" type="button">Sign in</button><button id="emailCreate" class="clear-button" type="button">Create account</button></div>
+              <label>Password<input id="accountPassword" type="password" maxlength="128" autocomplete="current-password" placeholder="At least 8 characters" required></label>
+              <label id="accountPasswordConfirmLabel" hidden>Confirm password<input id="accountPasswordConfirm" type="password" maxlength="128" autocomplete="new-password" placeholder="Enter password again"></label>
+              <div class="account-actions">
+                <button id="emailSignIn" class="send" type="button">Sign in</button>
+                <button id="emailCreate" class="send" type="button" hidden>Create account</button>
+              </div>
               <button id="passwordReset" class="account-link" type="button">Forgot password?</button>
+              <p id="accountModeHint" class="settings-note">Sign in with your existing Saad AI account.</p>
             </div>
             <div id="accountSignedIn" hidden class="account-signed-in"><strong id="accountDisplayName"></strong><span id="accountDisplayEmail"></span><span id="accountProvider" class="settings-note"></span><button id="accountSignOut" class="clear-button" type="button">Sign out</button></div>
             <p class="settings-note">Guest chat remains available. Signing in does not upload or sync your saved chats.</p>
           </section>
       <section id="settingsPanel" class="settings-panel utility-panel" hidden aria-label="Admin settings"><div class="settings-heading"><strong>Saad AI Settings</strong><button id="settingsClose" class="clear-button" type="button">Close</button></div><p class="settings-note">Theme aur welcome text remotely update karein. Admin token zaroori hai.</p>
       <div class="app-update-card">
-        <strong>Saad AI App Update</strong>
-        <p id="appUpdateStatus" class="settings-note" role="status">Naye version ki jaanch ki ja sakti hai.</p>
+        <strong>Saad AI App Updates</strong>
+        <p id="appVersionLabel" class="app-update-version">Installed version: checking...</p>
+        <p id="appUpdateStatus" class="settings-note" role="status">Updates automatically check ho sakte hain. Aap manually bhi check kar sakte hain.</p>
         <div class="settings-actions">
           <button id="checkAppUpdate" class="clear-button" type="button">Check for updates</button>
-          <button id="installAppUpdate" class="send" type="button" hidden>Download &amp; install</button>
+          <button id="installAppUpdate" class="send" type="button" hidden>Install update</button>
         </div>
+        <p class="app-update-note">Update isi installed app ke upar install hota hai. Saad AI ko uninstall na karein; uninstall karne se device par saved chats aur profile hat sakte hain.</p>
       </div><label>Admin token<input id="adminToken" type="password" autocomplete="off" placeholder="Cloudflare admin token"></label><label>Theme<select id="adminTheme"><option value="emerald">Emerald Green</option><option value="midnight">Midnight</option><option value="light">Light</option></select></label><label>Accent colour<input id="adminAccent" type="color" value="#8ce0b2"></label><label>Assistant name<input id="adminAssistantName" maxlength="30" value="Saad AI"></label><div class="settings-actions"><button id="settingsLoad" class="clear-button" type="button">Load settings</button><button id="settingsSave" class="send" type="button">Save remotely</button></div><p id="settingsStatus" class="settings-note" role="status"></p></section>
       <section id="aboutPanel" class="settings-panel utility-panel about-panel" hidden aria-label="About Saad AI">
         <div class="settings-heading"><strong>About Saad AI</strong><button id="aboutClose" class="clear-button" type="button">Close</button></div>
