@@ -232,3 +232,13 @@ body.utility-open .app-menu{display:none!important}
   .app-menu,.composer-tools{animation:menu-in .15s ease-out}
   @keyframes menu-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 }
+
+/* Clear sign-in and sign-up states without expanding the conversation screen. */
+.account-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}
+.account-mode-button{min-height:38px;border:0;border-radius:9px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:700}
+.account-mode-button.active{background:var(--panel);color:var(--mint);box-shadow:0 2px 8px #0002}
+#accountNameLabel[hidden],#accountPasswordConfirmLabel[hidden],#emailSignIn[hidden],#emailCreate[hidden],#passwordReset[hidden]{display:none!important}
+.app-update-version{margin:8px 0 4px;color:var(--mint);font-size:12px;font-weight:700}
+.app-update-note{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.55}
+.menu-toggle.has-app-update{position:relative}
+.menu-toggle.has-app-update::after{content:"";position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;background:#f4b942;box-shadow:0 0 0 2px var(--panel)}
