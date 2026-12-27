@@ -3,14 +3,16 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL("../" + path, import.meta.url), "utf8");
-const [html, js, kotlin, receiver, manifest, gradle, releaseWorkflow] = await Promise.all([
+const [html, js, kotlin, receiver, manifest, gradle, releaseWorkflow, androidWorkflow, readme] = await Promise.all([
   read("index.html"),
   read("app.js"),
   read("android/app/src/main/java/com/saadai/app/MainActivity.kt"),
   read("android/app/src/main/java/com/saadai/app/SaadInstallReceiver.kt"),
   read("android/app/src/main/AndroidManifest.xml"),
   read("android/app/build.gradle.kts"),
-  read(".github/workflows/release-android.yml")
+  read(".github/workflows/release-android.yml"),
+  read(".github/workflows/android.yml"),
+  read("README.md")
 ]);
 
 test("Settings screen exposes manual update check and install controls", () => {
@@ -67,6 +69,10 @@ test("Signed test workflow packages a private APK artifact without publishing a 
 
 test("Updater release advances app identity without changing its package name", () => {
   assert.match(gradle, /applicationId = "com\.saadai\.app"/);
-  assert.match(gradle, /versionCode = 8/);
-  assert.match(gradle, /versionName = "1\.4\.1"/);
+  assert.match(gradle, /versionCode = 12/);
+  assert.match(gradle, /versionName = "1\.4\.5"/);
+  assert.ok(androidWorkflow.includes("VERSION_CODE="));
+  assert.ok(androidWorkflow.includes("VERSION_NAME="));
+  assert.ok(androidWorkflow.includes("versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"));
+  assert.ok(readme.includes("Current Android app:** 1.4.5 (versionCode 12)"));
 });
