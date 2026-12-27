@@ -4,15 +4,15 @@
   "description": "Hindi, Urdu and Hinglish voice assistant",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0b2419",
-  "theme_color": "#0b2419",
+  "background_color": "#080d15",
+  "theme_color": "#080d15",
   "lang": "hi",
   "icons": [
     {
       "src": "./logo.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
