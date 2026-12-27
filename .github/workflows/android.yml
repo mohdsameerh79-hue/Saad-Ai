@@ -71,9 +71,14 @@ jobs:
           EXPECTED_SHA256="$(sha256sum "$RUNNER_TEMP/expected-release-cert.der" | awk '{print toupper($1)}')"
           ACTUAL_SHA256="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest/ {print toupper($2); exit}')"
           test -n "$ACTUAL_SHA256"
+          test "$EXPECTED_SHA256" = "99F2FCC533A49E728F3DABFB201ED936D9D6E7ACEDD0FA4B7B13D6C35F6BF04F"
           test "$EXPECTED_SHA256" = "$ACTUAL_SHA256"
           test "$(stat -c%s "$APK")" -ge 52428800
-          "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='8' versionName='1.4.1'"
+          VERSION_CODE="$(sed -nE 's/.*versionCode = ([0-9]+).*/\\1/p' android/app/build.gradle.kts | head -1)"
+          VERSION_NAME="$(sed -nE 's/.*versionName = "([^"]+)".*/\\1/p' android/app/build.gradle.kts | head -1)"
+          test -n "$VERSION_CODE"
+          test -n "$VERSION_NAME"
+          "$AAPT" dump badging "$APK" | grep -F "package: name='com.saadai.app' versionCode='$VERSION_CODE' versionName='$VERSION_NAME'"
       - name: Remove injected Firebase config
         if: ${{ always() }}
         run: rm -f android/app/google-services.json
