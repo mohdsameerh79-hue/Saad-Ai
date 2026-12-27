@@ -2,7 +2,7 @@
 
 Saad AI is a mobile-first assistant for Hindi, Urdu, Hinglish and English. It includes a browser-based chat experience and an Android app built around a WebView.
 
-**Current Android app:** 1.4.1 (versionCode 8), package `com.saadai.app`.
+**Current Android app:** 1.4.5 (versionCode 12), package `com.saadai.app`.
 
 ## Available features
 
