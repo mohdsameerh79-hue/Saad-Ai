@@ -5,13 +5,34 @@ const imageInput=document.querySelector("#imageInput"),attachImageButton=documen
 let selectedImage=null,selectedPdf=null;
 const welcomePanel=document.querySelector(".welcome"),profilePanel=document.querySelector("#profilePanel"),profileForm=document.querySelector("#profileForm");
 const utilityScreen=document.querySelector("#utilityScreen");
+const menuOverlay=document.querySelector("#menuOverlay"),menuToggle=document.querySelector("#menuToggle");
+function closeMainMenu(restoreFocus=false){
+  if(!menuOverlay||menuOverlay.hidden)return;
+  menuOverlay.hidden=true;menuToggle?.setAttribute("aria-expanded","false");menuToggle?.setAttribute("aria-label","Open menu");
+  if(restoreFocus)menuToggle?.focus();
+}
+function openMainMenu(){
+  if(!menuOverlay)return;
+  menuOverlay.hidden=false;menuToggle?.setAttribute("aria-expanded","true");menuToggle?.setAttribute("aria-label","Close menu");
+  document.querySelector("#menuClose")?.focus();
+}
+menuToggle?.addEventListener("click",()=>menuOverlay?.hidden?openMainMenu():closeMainMenu(true));
+document.querySelector("#menuClose")?.addEventListener("click",()=>closeMainMenu(true));
+document.querySelector("#menuBackdrop")?.addEventListener("click",()=>closeMainMenu(true));
+document.addEventListener("keydown",event=>{
+  if(event.key!=="Escape")return;
+  if(menuOverlay&&!menuOverlay.hidden){closeMainMenu(true);return;}
+  if(document.body.classList.contains("utility-open"))hideUtilityScreen();
+});
 function showUtilityScreen(panel){
+  closeMainMenu();
   if(!utilityScreen||!panel)return;
   utilityScreen.hidden=false;
   utilityScreen.querySelectorAll(".utility-panel").forEach(item=>{item.hidden=item!==panel;});
   document.body.classList.add("utility-open");
 }
 function hideUtilityScreen(){
+  closeMainMenu();
   if(utilityScreen)utilityScreen.hidden=true;
   document.body.classList.remove("utility-open");
 }
@@ -58,7 +79,7 @@ async function refreshAccount(){
   if(!window.SaadNative?.getCurrentUser){renderAccount(null);return;}
   try{const result=await nativeAuthCall("getCurrentUser");renderAccount(result.user||null);}catch(error){renderAccount(null);accountStatus.textContent=error.message;}
 }
-document.querySelector("#accountOpen")?.addEventListener("click",()=>{showUtilityScreen(accountPanel);refreshAccount();});
+document.querySelector("#accountOpen")?.addEventListener("click",()=>{closeMainMenu();showUtilityScreen(accountPanel);refreshAccount();});
 document.querySelector("#accountClose")?.addEventListener("click",hideUtilityScreen);
 async function runAccountAction(method,args,successText){
   const buttons=accountPanel.querySelectorAll("button");buttons.forEach(button=>button.disabled=true);accountStatus.textContent="Please wait...";
@@ -102,8 +123,8 @@ function loadSessions(){try{const saved=JSON.parse(localStorage.getItem(CHATS_KE
 function getActiveMessages(){return sessions.find(x=>x.id===activeChatId)?.messages||[];}
 function saveHistory(){const current=sessions.find(x=>x.id===activeChatId);if(current){current.messages=cleanMessages(history);current.updatedAt=Date.now();if(current.title==="New chat"&&history.some(x=>x.role==="user"))current.title=makeTitle(history);sessions.sort((a,b)=>b.updatedAt-a.updatedAt);}try{localStorage.setItem(CHATS_KEY,JSON.stringify(sessions.slice(0,MAX_CHATS)));localStorage.setItem(HISTORY_KEY,JSON.stringify(history.slice(-MAX_HISTORY_MESSAGES)));renderChatList();}catch{hint.textContent="Chat history storage is unavailable or full.";}}
 function renderChatList(){const list=document.querySelector("#chatList");if(!list)return;list.replaceChildren();for(const item of sessions){const row=document.createElement("div");row.className="chat-list-row"+(item.id===activeChatId?" active":"");const open=document.createElement("button");open.type="button";open.className="chat-list-open";open.textContent=item.title||"New chat";open.title=item.title||"New chat";open.addEventListener("click",()=>switchChat(item.id));const rename=document.createElement("button");rename.type="button";rename.className="chat-list-action";rename.textContent="✎";rename.title="Rename chat";rename.setAttribute("aria-label","Rename "+(item.title||"chat"));rename.addEventListener("click",()=>renameChat(item.id));const remove=document.createElement("button");remove.type="button";remove.className="chat-list-action";remove.textContent="×";remove.title="Delete chat";remove.setAttribute("aria-label","Delete "+(item.title||"chat"));remove.addEventListener("click",()=>deleteChat(item.id));row.append(open,rename,remove);list.append(row);}}
-function switchChat(id){const target=sessions.find(x=>x.id===id);if(!target)return;activeChatId=id;history=target.messages.slice();renderHistory();renderChatList();hint.textContent="Saved conversation opened.";promptInput.focus();}
-function startNewChat(){const fresh=createChatRecord();sessions.unshift(fresh);sessions=sessions.slice(0,MAX_CHATS);activeChatId=fresh.id;history=[];saveHistory();renderHistory();renderChatList();promptInput.focus();}
+function switchChat(id){const target=sessions.find(x=>x.id===id);if(!target)return;closeMainMenu();activeChatId=id;history=target.messages.slice();renderHistory();renderChatList();hint.textContent="Saved conversation opened.";promptInput.focus();}
+function startNewChat(){closeMainMenu();const fresh=createChatRecord();sessions.unshift(fresh);sessions=sessions.slice(0,MAX_CHATS);activeChatId=fresh.id;history=[];saveHistory();renderHistory();renderChatList();promptInput.focus();}
 function renameChat(id){const target=sessions.find(x=>x.id===id);if(!target)return;const next=window.prompt("Chat ka naya naam:",target.title);if(next===null)return;const title=next.trim().slice(0,60);if(!title){hint.textContent="Chat name blank nahi ho sakta.";return;}target.title=title;target.updatedAt=Date.now();saveHistory();renderChatList();}
 function deleteChat(id){const target=sessions.find(x=>x.id===id);if(!target||!window.confirm('"'+(target.title||"New chat")+'" delete kar dein?'))return;sessions=sessions.filter(x=>x.id!==id);if(!sessions.length)sessions=[createChatRecord()];if(activeChatId===id){activeChatId=sessions[0].id;history=getActiveMessages();renderHistory();}saveHistory();renderChatList();hint.textContent="Chat deleted.";}
 function loadProfile(){try{const p=JSON.parse(localStorage.getItem(PROFILE_KEY)||"{}");return{name:typeof p.name==="string"?p.name.slice(0,40):"",language:["auto","hi","ur","en","hinglish"].includes(p.language)?p.language:"auto",purpose:["general","study","work","creative","technology"].includes(p.purpose)?p.purpose:"general",style:["friendly","professional","simple","creative","student"].includes(p.style)?p.style:"friendly"};}catch{return{name:"",language:"auto",purpose:"general",style:"friendly"};}}
@@ -111,13 +132,13 @@ function saveProfile(){try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profi
 function setWelcomeVisible(show){if(welcomePanel)welcomePanel.hidden=!show;}
 function updateWelcome(){const title=document.querySelector("#welcomeTitle"),message=document.querySelector("#welcomeMessage");if(!title||!message)return;const lang=profile.language==="auto"?(speechLanguage.value==="ur-PK"?"ur":speechLanguage.value==="en-IN"?"en":"hinglish"):profile.language;const copy={hi:["नमस्ते","Saad AI में आपका स्वागत है। पढ़ाई, काम, तकनीक या किसी भी सवाल पर बातचीत शुरू करें।"],ur:["خوش آمدید","Saad AI میں خوش آمدید۔ تعلیم، کام، ٹیکنالوجی یا کسی بھی موضوع پر بات شروع کریں۔"],en:["Welcome","Welcome to Saad AI. Ask questions, explore ideas, or start a conversation."],hinglish:["Hello","Saad AI mein welcome! Padhai, kaam, technology ya kisi bhi topic par baat shuru karein."]};const c=copy[lang]||copy.hinglish;title.textContent=profile.name?c[0]+", "+profile.name:c[0];const dot=document.createElement("span");dot.textContent=".";title.append(dot);const styles={friendly:"Aaram se baat shuru karein.",professional:"How may I assist you today?",simple:"Apna sawal likhein — main madad karunga.",creative:"Aaj kya naya explore karein?",student:"Aaj kya seekhna hai?"};message.textContent=c[1]+" "+styles[profile.style];}
 function syncProfileForm(){if(!profileForm)return;for(const key of ["name","language","purpose","style"])profileForm.querySelector("#profile"+key[0].toUpperCase()+key.slice(1)).value=profile[key];}
-document.querySelector("#profileOpen")?.addEventListener("click",()=>{syncProfileForm();showUtilityScreen(profilePanel);});
+document.querySelector("#profileOpen")?.addEventListener("click",()=>{closeMainMenu();syncProfileForm();showUtilityScreen(profilePanel);});
 document.querySelector("#profileClose")?.addEventListener("click",hideUtilityScreen);
 profileForm?.addEventListener("submit",event=>{event.preventDefault();profile={name:profileForm.querySelector("#profileName").value.trim(),language:profileForm.querySelector("#profileLanguage").value,purpose:profileForm.querySelector("#profilePurpose").value,style:profileForm.querySelector("#profileStyle").value};const saved=saveProfile();updateWelcome();document.querySelector("#profileStatus").textContent=saved?"Profile saved on this device.":"Profile could not be saved on this device.";hideUtilityScreen();});
 function renderHistory(){chat.replaceChildren();history.forEach(x=>addMessage(x.role,x.text,false,null,x.attachment?.type==="pdf"?x.attachment.name:null,x.attachment?.type||null));setWelcomeVisible(history.length===0);renderChatList();}
 function updateVoiceButton(){voiceToggle.textContent=voiceEnabled?"🔊":"🔇";voiceToggle.setAttribute("aria-pressed",String(voiceEnabled));voiceToggle.title=voiceEnabled?"Voice replies on":"Voice replies off";}
 voiceToggle.addEventListener("click",()=>{voiceEnabled=!voiceEnabled;try{localStorage.setItem("saad-ai-voice-enabled",String(voiceEnabled));}catch{}if(!voiceEnabled&&"speechSynthesis"in window)window.speechSynthesis.cancel();updateVoiceButton();});
-clearButton.addEventListener("click",()=>{if(history.length&&!window.confirm("Is conversation ko clear kar dein?"))return;history=[];const current=sessions.find(x=>x.id===activeChatId);if(current){current.title="New chat";current.messages=[];}saveHistory();renderHistory();setWelcomeVisible(true);hint.textContent="Current chat clear kar di gayi.";});
+clearButton.addEventListener("click",()=>{closeMainMenu();if(history.length&&!window.confirm("Is conversation ko clear kar dein?"))return;history=[];const current=sessions.find(x=>x.id===activeChatId);if(current){current.title="New chat";current.messages=[];}saveHistory();renderHistory();setWelcomeVisible(true);hint.textContent="Current chat clear kar di gayi.";});
 document.querySelector("#newChat")?.addEventListener("click",startNewChat);
 
 function parseMarkdownBlocks(source){
@@ -303,7 +324,7 @@ async function loadRemoteSettings(showStatus=false) {
     if(showStatus && settingsStatus) settingsStatus.textContent="Remote settings loaded.";
   } catch(e) { if(showStatus && settingsStatus) settingsStatus.textContent=e.message||"Settings server unavailable."; }
 }
-document.querySelector("#settingsOpen")?.addEventListener("click",()=>{showUtilityScreen(settingsPanel);loadRemoteSettings(true);});
+document.querySelector("#settingsOpen")?.addEventListener("click",()=>{closeMainMenu();showUtilityScreen(settingsPanel);loadRemoteSettings(true);});
 document.querySelector("#settingsClose")?.addEventListener("click",hideUtilityScreen);
 document.querySelector("#settingsLoad")?.addEventListener("click",()=>loadRemoteSettings(true));
 document.querySelector("#settingsSave")?.addEventListener("click",async()=>{
