@@ -2,7 +2,7 @@
 
 Saad AI is a mobile-first assistant for Hindi, Urdu, Hinglish and English. It includes a browser-based chat experience and an Android app built around a WebView.
 
-**Current Android app:** 1.4.3 (versionCode 10), package `com.saadai.app`.
+**Current Android app:** 1.4.4 (versionCode 11) — private test build pending; 1.4.3 remains the previous installed baseline., package `com.saadai.app`.
 
 **Founder & creator:** Sameer. Saad AI runs on its configured Cloudflare Workers AI backend; it is not a ChatGPT client or a ChatGPT-owned product.
 
