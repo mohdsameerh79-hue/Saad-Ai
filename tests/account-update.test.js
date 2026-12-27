@@ -47,6 +47,6 @@ test("APK building only runs after an explicit manual opt-in", () => {
 
 test("New version increments versionCode without changing package identity", () => {
   assert.match(gradle, /applicationId = "com\.saadai\.app"/);
-  assert.match(gradle, /versionCode = 10/);
-  assert.match(gradle, /versionName = "1\.4\.3"/);
+  assert.match(gradle, /versionCode = 11/);
+  assert.match(gradle, /versionName = "1\.4\.4"/);
 });
