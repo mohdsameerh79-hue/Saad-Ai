@@ -30,12 +30,23 @@ class SaadInstallReceiver : BroadcastReceiver() {
                 Toast.makeText(context, "Saad AI update install ho gaya.", Toast.LENGTH_LONG).show()
             }
             else -> {
+                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
                 val detail = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
-                Toast.makeText(
-                    context,
-                    if (detail.isBlank()) "Saad AI update install nahi ho saka." else "Update install nahi hua: $detail",
-                    Toast.LENGTH_LONG
-                ).show()
+                val statusName = when (status) {
+                    PackageInstaller.STATUS_FAILURE_ABORTED -> "ABORTED"
+                    PackageInstaller.STATUS_FAILURE_BLOCKED -> "BLOCKED"
+                    PackageInstaller.STATUS_FAILURE_CONFLICT -> "CONFLICT"
+                    PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "INCOMPATIBLE"
+                    PackageInstaller.STATUS_FAILURE_INVALID -> "INVALID"
+                    PackageInstaller.STATUS_FAILURE_STORAGE -> "STORAGE"
+                    PackageInstaller.STATUS_FAILURE_TIMEOUT -> "TIMEOUT"
+                    PackageInstaller.STATUS_FAILURE -> "FAILURE"
+                    else -> "UNKNOWN"
+                }
+                val message = "Saad AI update failed [$statusName/$status]" +
+                    if (detail.isBlank()) "" else ": $detail"
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                android.util.Log.e("SaadAIInstaller", message)
             }
         }
     }

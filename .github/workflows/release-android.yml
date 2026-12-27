@@ -8,12 +8,19 @@ on:
       - "android/app/build.gradle.kts"
       - ".github/workflows/release-android.yml"
   workflow_dispatch:
+    inputs:
+      owner_approved:
+        description: "Confirm all app features are complete and approve a private test APK build."
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   signed-release:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_approved == true }}
     runs-on: ubuntu-latest
     env:
       SAAD_ANDROID_KEYSTORE_BASE64: ${{ secrets.SAAD_ANDROID_KEYSTORE_BASE64 }}

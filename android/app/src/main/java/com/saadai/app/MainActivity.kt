@@ -344,6 +344,8 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        @JavascriptInterface fun getAppVersion(): String = BuildConfig.VERSION_NAME
+
         @JavascriptInterface fun copyText(text: String) {
             val safeText = text.take(30000)
             runOnUiThread {
@@ -384,7 +386,7 @@ class MainActivity : Activity() {
             authCallback(requestId, JSONObject().put("ok", false).put("error", message))
         }
 
-        private fun authSuccess(requestId: String, user: FirebaseUser?) {
+        private fun authSuccess(requestId: String, user: FirebaseUser?, message: String? = null) {
             if (user == null) {
                 authError(requestId, "Account details nahi mil sake. Dobara sign in karein.")
                 return
@@ -395,17 +397,19 @@ class MainActivity : Activity() {
                 .put("email", user.email ?: "")
                 .put("photoUrl", user.photoUrl?.toString() ?: "")
                 .put("provider", user.providerData.lastOrNull { it.providerId != "firebase" }?.providerId ?: "password")
+                .put("emailVerified", user.isEmailVerified)
             user.getIdToken(false)
                 .addOnSuccessListener { tokenResult ->
                     authCallback(requestId, JSONObject().put("ok", true)
                         .put("idToken", tokenResult.token ?: "")
-                        .put("user", profile))
+                        .put("user", profile)
+                        .put("message", message ?: ""))
                 }
                 .addOnFailureListener {
                     authCallback(requestId, JSONObject().put("ok", true)
                         .put("idToken", "")
                         .put("user", profile)
-                        .put("message", "Account active hai; secure session token refresh abhi pending hai."))
+                        .put("message", message ?: "Account active hai; secure session token refresh abhi pending hai."))
                 }
         }
 
@@ -454,22 +458,34 @@ class MainActivity : Activity() {
                 .addOnFailureListener { error -> authError(requestId, authFailureMessage(error, "Sign in")) }
         }
 
+        private fun finishAccountCreation(requestId: String, user: FirebaseUser) {
+            user.sendEmailVerification().addOnCompleteListener { verification ->
+                val message = if (verification.isSuccessful) {
+                    "Account create ho gaya. Apne email inbox ya spam folder mein verification link check karein."
+                } else {
+                    "Account create ho gaya, lekin verification email nahi bheja ja saka. Account screen se baad mein dobara try karein."
+                }
+                authSuccess(requestId, user, message)
+            }
+        }
+
         @JavascriptInterface fun createAccount(email: String, password: String, displayName: String, requestId: String) {
             val safeEmail = email.trim().take(254)
             val safeName = displayName.trim().take(40)
-            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(safeEmail).matches() || password.length !in 8..128) {
-                authError(requestId, "Valid email aur kam se kam 8 characters ka password enter karein.")
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(safeEmail).matches() ||
+                safeName.isBlank() || password.length !in 8..128) {
+                authError(requestId, "Apna naam, valid email aur 8 se 128 characters ka password enter karein.")
                 return
             }
             val auth = authInstance(requestId) ?: return
             auth.createUserWithEmailAndPassword(safeEmail, password)
                 .addOnSuccessListener { result ->
                     val user = result.user
-                    if (user != null && safeName.isNotEmpty()) {
+                    if (user != null) {
                         val update = com.google.firebase.auth.UserProfileChangeRequest.Builder()
                             .setDisplayName(safeName).build()
-                        user.updateProfile(update).addOnCompleteListener { authSuccess(requestId, user) }
-                    } else authSuccess(requestId, user)
+                        user.updateProfile(update).addOnCompleteListener { finishAccountCreation(requestId, user) }
+                    } else authError(requestId, "Account create ho gaya, lekin account details nahi mil sake.")
                 }
                 .addOnFailureListener { error -> authError(requestId, authFailureMessage(error, "Sign up")) }
         }
