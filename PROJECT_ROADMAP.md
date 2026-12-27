@@ -2,10 +2,10 @@
 
 **Purpose:** One source of truth for all remaining Saad AI work. Work is organized in three phases. Do not start unrelated feature work outside this roadmap. Preserve the existing repository, app identity, user data, and Android signing identity.
 
-**Last status update:** 2026-12-26 23:11 IST  
-**Current app baseline:** Android 1.4.3, versionCode 10, application ID `com.saadai.app`.
-**Latest UI work:** Conversation-first mobile redesign; separate Firebase sign-up mode with email verification; clearer in-app updater and menu update indicator. Automated checks pending. APK workflows are manual-only and disabled by default.  
-**Latest completed change:** PR #45 merged after both validation tests and Android build checks passed. The in-app updater verifies expected versionCode and versionName, package identity, APK size, SHA-256 and signing certificate before Android performs an in-place update.  
+**Last status update:** 2026-12-27 IST  
+**Current app baseline:** Android 1.4.4, versionCode 11, application ID `com.saadai.app` (version bump committed; private test APK build and phone verification pending).
+**Latest UI work:** Conversation-first mobile redesign; Firebase email sign-up/sign-in and email verification; in-app updater UI and installer diagnostics. CI has compiled the Android source; real-device authentication and update tests remain open. APK workflows are manual-only and disabled by default.  
+**Latest completed change:** PR #46 includes installer failure diagnostics (commit `bb8031032331e4613f51d41e1337aecd2c77c7a8`), with Kotlin compilation and Firebase configuration validation passing. Version 1.4.4 increments versionCode to 11 while preserving package identity and signing certificate. The updater still reads official GitHub Releases; the current private Actions artifact alone is not discoverable by the in-app updater.  
 **Release policy:** Private test builds only. No public GitHub Release or public rollout without the owner's explicit approval.
 
 Status meanings:
