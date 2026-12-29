@@ -144,7 +144,7 @@ body.utility-open footer{display:none!important}
 .brand-mark{width:38px;height:38px;border-radius:12px}
 .brand-copy p{display:none}
 .menu-toggle{width:42px;height:42px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;border:1px solid var(--line);border-radius:12px;background:#ffffff08;color:var(--text)}
-.menu-toggle span{display:block;width:18px;height:2px;border-radius:2px;background:currentColor}
+.menu-toggle{gap:4px}.menu-toggle span{display:block;width:4px;height:4px;border-radius:50%;background:currentColor}
 .menu-overlay[hidden]{display:none!important}
 .menu-overlay{position:fixed;inset:0;z-index:30}
 .menu-backdrop{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;border-radius:0;background:#020805a8;backdrop-filter:blur(3px)}
